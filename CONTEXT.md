@@ -1,0 +1,66 @@
+# DisasterPaws
+
+DisasterPaws reunites lost pets with their owners after a disaster. Owners report pets they have
+lost, finders and shelters report animals they have found, the system suggests which reports
+describe the same animal, and a person approves every match before anyone is put in touch.
+
+## Language
+
+### People
+
+**Owner**:
+A person looking for a pet they have lost in a disaster.
+_Avoid_: User, customer, pet parent
+
+**Finder**:
+A member of the public who has found, or is looking after, an animal that is not theirs.
+_Avoid_: Rescuer, volunteer, reporter
+
+**Shelter**:
+An organisation holding animals in care during a disaster: a shelter, a rescue, a vet clinic.
+_Avoid_: Partner, nonprofit, vet, resource
+
+**Coordinator**:
+A vetted person who decides whether a suggested match is real. The only role that can approve one.
+_Avoid_: Reviewer, admin, operator, moderator
+
+### Reports
+
+**Disaster**:
+A named emergency in an area with a start date. Every report belongs to exactly one.
+_Avoid_: Event, incident, emergency
+
+**Lost report**:
+An owner's description of a missing pet: what it looks like, where and when it was last seen.
+_Avoid_: Incident, case, ticket, post
+
+**Found report**:
+A finder's or shelter's description of an animal: what it looks like, where it was found, where
+it is now.
+_Avoid_: Incident, sighting, intake
+
+**Holder**:
+Whoever currently has the animal in a found report: the finder or a shelter.
+
+### Matching
+
+**Match suggestion**:
+The system's proposal that one lost report and one found report describe the same animal, with
+its reasons. Not visible to the owner or the holder.
+_Avoid_: Match, hit, triage result
+
+**Decision**:
+A coordinator's ruling on a match suggestion: approved, rejected, or more information needed.
+_Avoid_: Review, approval, triage
+
+**Introduction**:
+The message that puts an owner and a holder in touch after a match suggestion is approved. The
+first moment either side learns anything about the other.
+_Avoid_: Notification, alert, contact
+
+**Reunion**:
+An owner's confirmation that the pet is back with them. The outcome the product counts.
+_Avoid_: Resolution, closure, success
+
+**Audit trail**:
+The ordered record of every decision and introduction: who, what, when.
