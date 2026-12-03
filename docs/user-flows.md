@@ -1,0 +1,70 @@
+# Core user flows
+
+The four flows DisasterPaws must do well before anything else is built. The people are
+described in [users.md](users.md); terms are defined in [CONTEXT.md](../CONTEXT.md).
+
+```mermaid
+flowchart LR
+    Maya([Owner]) -->|lost report| L[Lost reports]
+    Derik([Finder]) -->|found report| F[Found reports]
+    Rosa([Shelter]) -->|found reports| F
+    L --> M{{Matcher}}
+    F --> M
+    M -->|match suggestion| Q[Coordinator's queue]
+    Q -->|approved| I[Introduction]
+    Q -->|rejected| X[Nothing is sent]
+    I --> Maya
+    I --> H([Holder])
+    Maya -->|confirms| R((Reunion))
+```
+
+## 1. An owner reports a lost pet
+
+1. Maya opens the site on her phone and picks the disaster she is in.
+2. She adds one photo, the kind of animal, a short description, and where and when it was last
+   seen.
+3. She leaves one way to reach her. It is stored, never shown.
+4. She gets a link to her report. No account is needed to file or to come back to it.
+
+Done when: a lost report exists and Maya has a link to it, in under two minutes on a weak
+connection.
+
+## 2. A finder or a shelter reports a found animal
+
+1. Derik opens the site and picks the disaster.
+2. He adds a photo, the kind of animal, a description, where he found it, and whether he is
+   keeping it or has taken it to a shelter.
+3. He leaves one way to reach him. It is stored, never shown.
+
+Rosa does the same for animals in her shelter's care, several at a time.
+
+Done when: a found report exists and names its holder.
+
+## 3. A match is suggested, decided, and introduced
+
+1. The matcher compares each new report against the open reports of the other kind in the same
+   disaster: kind of animal, place, time, description, photo.
+2. When two reports are close enough it creates a match suggestion with its reasons. Neither
+   Maya nor the holder sees it.
+3. Abby opens the queue, sees both reports side by side with the reasons, and decides: approve,
+   reject, or ask for more.
+4. On approval only, an introduction goes to Maya and to the holder. Each side chooses whether
+   to share contact details; nothing is exchanged automatically.
+
+Done when: a decision is recorded in the audit trail, and an introduction was sent if and only
+if the decision was "approved".
+
+## 4. A reunion is confirmed
+
+1. Maya confirms the pet is home.
+2. Both reports close. Any other open suggestions for them are withdrawn.
+3. The reunion is counted for that disaster.
+
+Done when: the lost report and the found report are closed and linked to one reunion.
+
+## Open questions
+
+- How does a coordinator become vetted, and who vets them?
+- What does an owner have to show before an introduction when two people claim the same animal?
+- How long does a report stay open after a disaster ends?
+- Does a shelter enter reports by hand, or import them from its intake system?
