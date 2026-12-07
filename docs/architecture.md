@@ -34,7 +34,7 @@ flowchart TB
 |---|---|---|
 | Web app | Reporting forms for owners, finders and shelters; the coordinator's queue | Next.js, TypeScript |
 | API | Accepts reports, serves the queue, records decisions | Fastify, TypeScript |
-| Database | Disasters, lost reports, found reports, match suggestions, decisions, reunions | PostgreSQL through Prisma |
+| Database | Nine tables: disasters, lost reports, found reports, contact details, match suggestions, decisions, introductions, reunions and the audit trail; see [data-model.md](data-model.md) | PostgreSQL through Prisma |
 | Matcher | Compares new reports with open ones and writes match suggestions with reasons | Starts as rules (kind, distance, time); a model for descriptions and photos comes later |
 | Coordinator's queue | Holds every match suggestion until a coordinator decides | Part of the API and the web app |
 | Notifier | Sends introductions | Reads approved decisions only |
@@ -55,8 +55,7 @@ flowchart TB
 
 ## Not decided yet
 
-- Where it runs. The working assumption is a hosted frontend and a small cloud service for the
-  API and database.
+- Where it runs. Three options are costed in [hosting-costs.md](hosting-costs.md).
 - How introductions are delivered: text message, email, or both.
 - How photos are stored and compared.
 - Sign-in for coordinators and shelters.
