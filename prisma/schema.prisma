@@ -1,3 +1,6 @@
+// DisasterPaws data model. Words are defined in ../CONTEXT.md; the reasons for each table
+// are in ../docs/data-model.md.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,12 +10,174 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Incident {
+enum AnimalKind {
+  DOG
+  CAT
+  BIRD
+  RABBIT
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  CLOSED
+}
+
+enum HolderKind {
+  FINDER
+  SHELTER
+}
+
+enum SuggestionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  NEEDS_INFO
+  WITHDRAWN
+}
+
+enum DecisionOutcome {
+  APPROVED
+  REJECTED
+  NEEDS_INFO
+}
+
+/// A named emergency in an area. Every report belongs to exactly one.
+model Disaster {
+  id           String        @id @default(cuid())
+  name         String
+  region       String
+  startedAt    DateTime
+  endedAt      DateTime?
+  lostReports  LostReport[]
+  foundReports FoundReport[]
+}
+
+/// An owner's description of a missing pet.
+model LostReport {
+  id            String            @id @default(cuid())
+  createdAt     DateTime          @default(now())
+  disaster      Disaster          @relation(fields: [disasterId], references: [id])
+  disasterId    String
+  kind          AnimalKind
+  description   String
+  photoUrl      String?
+  lastSeenAt    DateTime
+  lastSeenPlace String
+  lastSeenLat   Float?
+  lastSeenLng   Float?
+  status        ReportStatus      @default(OPEN)
+  /// Lets the owner come back to the report without an account.
+  returnToken   String            @unique @default(cuid())
+  contact       ContactDetails    @relation(fields: [contactId], references: [id])
+  contactId     String            @unique
+  suggestions   MatchSuggestion[]
+  reunion       Reunion?
+
+  @@index([disasterId, kind, status])
+}
+
+/// A finder's or shelter's description of an animal, and who has it now.
+model FoundReport {
+  id          String            @id @default(cuid())
+  createdAt   DateTime          @default(now())
+  disaster    Disaster          @relation(fields: [disasterId], references: [id])
+  disasterId  String
+  kind        AnimalKind
+  description String
+  photoUrl    String?
+  foundAt     DateTime
+  foundPlace  String
+  foundLat    Float?
+  foundLng    Float?
+  holderKind  HolderKind
+  shelterName String?
+  status      ReportStatus      @default(OPEN)
+  contact     ContactDetails    @relation(fields: [contactId], references: [id])
+  contactId   String            @unique
+  suggestions MatchSuggestion[]
+  reunion     Reunion?
+
+  @@index([disasterId, kind, status])
+}
+
+/// How to reach the person behind a report. Kept apart from the report so that no query for
+/// reports or for the coordinator's queue can return it by accident.
+model ContactDetails {
+  id          String       @id @default(cuid())
+  createdAt   DateTime     @default(now())
+  name        String?
+  phone       String?
+  email       String?
+  lostReport  LostReport?
+  foundReport FoundReport?
+}
+
+/// The system's proposal that a lost report and a found report describe the same animal.
+/// Never visible to the owner or the holder.
+model MatchSuggestion {
+  id            String           @id @default(cuid())
+  createdAt     DateTime         @default(now())
+  lostReport    LostReport       @relation(fields: [lostReportId], references: [id])
+  lostReportId  String
+  foundReport   FoundReport      @relation(fields: [foundReportId], references: [id])
+  foundReportId String
+  score         Float
+  /// Plain sentences a coordinator can read: "same kind", "0.8 miles apart", "found 5 hours after".
+  reasons       String[]
+  status        SuggestionStatus @default(PENDING)
+  decisions     Decision[]
+  introduction  Introduction?
+
+  @@unique([lostReportId, foundReportId])
+  @@index([status, createdAt])
+}
+
+/// A coordinator's ruling on a match suggestion.
+model Decision {
+  id           String          @id @default(cuid())
+  createdAt    DateTime        @default(now())
+  suggestion   MatchSuggestion @relation(fields: [suggestionId], references: [id])
+  suggestionId String
+  outcome      DecisionOutcome
+  coordinator  String
+  note         String?
+  introduction Introduction?
+}
+
+/// The message that puts an owner and a holder in touch. It cannot exist without the decision
+/// that approved it: decisionId is required and unique.
+model Introduction {
+  id               String          @id @default(cuid())
+  createdAt        DateTime        @default(now())
+  suggestion       MatchSuggestion @relation(fields: [suggestionId], references: [id])
+  suggestionId     String          @unique
+  decision         Decision        @relation(fields: [decisionId], references: [id])
+  decisionId       String          @unique
+  ownerNotifiedAt  DateTime?
+  holderNotifiedAt DateTime?
+}
+
+/// An owner's confirmation that the pet is home. Closes both reports.
+model Reunion {
+  id            String      @id @default(cuid())
+  confirmedAt   DateTime    @default(now())
+  lostReport    LostReport  @relation(fields: [lostReportId], references: [id])
+  lostReportId  String      @unique
+  foundReport   FoundReport @relation(fields: [foundReportId], references: [id])
+  foundReportId String      @unique
+}
+
+/// The ordered record of every decision and introduction. Rows are only ever added.
+model AuditEntry {
   id          String   @id @default(cuid())
-  createdAt   DateTime @default(now())
-  report      String
-  location    String
-  priority    String?
-  confidence  Float?
-  status      String   @default("needs_human_review")
+  at          DateTime @default(now())
+  actor       String
+  action      String
+  subjectType String
+  subjectId   String
+  detail      Json?
+
+  @@index([subjectType, subjectId])
+  @@index([at])
 }

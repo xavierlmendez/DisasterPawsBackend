@@ -1,0 +1,22 @@
+# Development database only. Start it with: docker compose up -d
+# The address matches DATABASE_URL in .env.example. Not for production.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: disasterpaws-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: disasterpaws
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - disasterpaws-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d disasterpaws"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  disasterpaws-db:
