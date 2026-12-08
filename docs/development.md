@@ -64,6 +64,46 @@ curl -X POST localhost:4000/found-reports -H 'content-type: application/json' -d
 }'
 ```
 
+A shelter lists several animals at once (`201 { reports: [{ row, id, status, createdAt }] }`,
+one entry per row in the order sent, `row` counted from 0). The disaster, `shelterName` and
+`contact` are given once for the whole batch; each row has `kind`, `description`, `foundPlace`,
+`foundAt` and optionally `foundLat`/`foundLng`. Every row becomes an ordinary found report with
+`holderKind` `SHELTER`, and each gets its own copy of the contact details. At most 100 rows; the
+body may be up to 256 KB (other endpoints allow 16 KB).
+
+```sh
+curl -X POST localhost:4000/found-reports/batch -H 'content-type: application/json' -d '{
+  "disasterId": "<id>",
+  "shelterName": "Marlow County Animal Shelter (invented)",
+  "contact": { "name": "Rosa", "phone": "555-0148" },
+  "reports": [
+    { "kind": "DOG", "description": "Beagle, brown and white, red collar, no tag.",
+      "foundPlace": "Alder Street by the canal bridge (invented)", "foundAt": "2026-11-28T07:00:00-06:00" },
+    { "kind": "CAT", "description": "Grey tabby, short hair, white paws.",
+      "foundPlace": "Harbor Road car park (invented)", "foundAt": "2026-11-28T07:46:00-06:00" }
+  ]
+}'
+```
+
+It is all or nothing. Every row is checked first and the reports are written in one transaction,
+so if any row is wrong nothing is saved. The answer is `400 { error: 'invalid_batch', issues }`,
+where an issue about a row has its path and its index, for example
+`{ "path": "reports.2.foundPlace", "row": 2, "message": "Say where you found the animal." }`.
+Over 100 rows, or none, is a `400` with one issue on `reports`. An unknown or ended disaster is
+`404 { error: 'unknown_disaster' }`. The matcher runs once per report after the batch is saved;
+a matcher failure is logged and never undoes the batch.
+
+Sixty invented animals for the demo are in `prisma/demo/shelter-intake-sixty.json`, a complete
+request for the seed disaster. Load them with:
+
+```sh
+curl -X POST localhost:4000/found-reports/batch -H 'content-type: application/json' \
+  -d @prisma/demo/shelter-intake-sixty.json
+```
+
+There is no sign-in: anyone who can reach the API can post as a shelter. That is accepted only
+while nothing is deployed.
+
 Read the coordinator's queue of pending match suggestions, best first (`?disasterId=` is
 optional):
 

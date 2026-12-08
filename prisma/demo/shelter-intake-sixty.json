@@ -1,0 +1,371 @@
+{
+  "disasterId": "seed-hurricane-marlow",
+  "shelterName": "Marlow County Animal Shelter (invented)",
+  "contact": {
+    "name": "Rosa",
+    "phone": "555-0148",
+    "email": "rosa.intake@example.com"
+  },
+  "reports": [
+    {
+      "kind": "DOG",
+      "description": "Beagle, brown and white, red collar, no tag.",
+      "foundPlace": "Alder Street by the canal bridge (invented)",
+      "foundAt": "2026-11-28T07:00:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Grey tabby, short hair, white paws.",
+      "foundPlace": "Fenwick Park picnic shelter (invented)",
+      "foundAt": "2026-11-28T07:46:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Black Labrador, older, grey muzzle, green collar.",
+      "foundPlace": "Cypress Court cul-de-sac (invented)",
+      "foundAt": "2026-11-28T08:32:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Small white terrier mix, muddy, very friendly.",
+      "foundPlace": "Behind the Kessler Avenue laundromat (invented)",
+      "foundAt": "2026-11-28T09:18:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Black cat, yellow eyes, thin, no collar.",
+      "foundPlace": "Old Mill Road under the overpass (invented)",
+      "foundAt": "2026-11-28T10:04:00-06:00"
+    },
+    {
+      "kind": "BIRD",
+      "description": "Green budgie, clipped wings, found in a shoebox.",
+      "foundPlace": "Harbor Road car park (invented)",
+      "foundAt": "2026-11-28T10:50:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Golden retriever, female, blue harness.",
+      "foundPlace": "Bayou Lane near the pumping station (invented)",
+      "foundAt": "2026-11-28T11:36:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Orange tabby, male, torn left ear.",
+      "foundPlace": "Dunmore Street church steps (invented)",
+      "foundAt": "2026-11-28T12:22:00-06:00"
+    },
+    {
+      "kind": "RABBIT",
+      "description": "White rabbit with brown ears, lop-eared.",
+      "foundPlace": "Marlow Elementary school yard (invented)",
+      "foundAt": "2026-11-28T13:08:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Brindle boxer, cropped tail, nervous.",
+      "foundPlace": "Seawall Drive boat ramp (invented)",
+      "foundAt": "2026-11-28T13:54:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Calico, long hair, pink collar with a bell.",
+      "foundPlace": "Pine Hollow trailhead (invented)",
+      "foundAt": "2026-11-28T14:40:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Chihuahua, tan, wearing a red sweater.",
+      "foundPlace": "Corner of Elm and 3rd (invented)",
+      "foundAt": "2026-11-28T15:26:00-06:00"
+    },
+    {
+      "kind": "OTHER",
+      "description": "Box turtle, shell about 15 cm.",
+      "foundPlace": "Alder Street by the canal bridge (invented)",
+      "foundAt": "2026-11-28T16:12:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "German shepherd, large, black and tan, limping.",
+      "foundPlace": "Fenwick Park picnic shelter (invented)",
+      "foundAt": "2026-11-28T16:58:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Siamese, blue eyes, cream with dark points.",
+      "foundPlace": "Cypress Court cul-de-sac (invented)",
+      "foundAt": "2026-11-28T17:44:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Dachshund, red, long hair, purple collar.",
+      "foundPlace": "Behind the Kessler Avenue laundromat (invented)",
+      "foundAt": "2026-11-28T18:30:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Grey and white kitten, about three months.",
+      "foundPlace": "Old Mill Road under the overpass (invented)",
+      "foundAt": "2026-11-28T19:16:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Pit bull mix, grey, white chest, friendly.",
+      "foundPlace": "Harbor Road car park (invented)",
+      "foundAt": "2026-11-28T20:02:00-06:00"
+    },
+    {
+      "kind": "BIRD",
+      "description": "Grey parrot, red tail, says hello.",
+      "foundPlace": "Bayou Lane near the pumping station (invented)",
+      "foundAt": "2026-11-28T20:48:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Tuxedo cat, white whiskers, neutered male.",
+      "foundPlace": "Dunmore Street church steps (invented)",
+      "foundAt": "2026-11-28T21:34:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Border collie, black and white, one blue eye.",
+      "foundPlace": "Marlow Elementary school yard (invented)",
+      "foundAt": "2026-11-28T22:20:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Poodle, apricot, recently groomed, no collar.",
+      "foundPlace": "Seawall Drive boat ramp (invented)",
+      "foundAt": "2026-11-28T23:06:00-06:00"
+    },
+    {
+      "kind": "RABBIT",
+      "description": "Small black rabbit, very calm.",
+      "foundPlace": "Pine Hollow trailhead (invented)",
+      "foundAt": "2026-11-28T23:52:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Tortoiseshell, short hair, missing tail tip.",
+      "foundPlace": "Corner of Elm and 3rd (invented)",
+      "foundAt": "2026-11-29T00:38:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Husky, grey and white, blue eyes, chewed leash.",
+      "foundPlace": "Alder Street by the canal bridge (invented)",
+      "foundAt": "2026-11-29T01:24:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Fluffy white cat, one green eye, one blue.",
+      "foundPlace": "Fenwick Park picnic shelter (invented)",
+      "foundAt": "2026-11-29T02:10:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Yellow mixed breed, medium size, orange collar.",
+      "foundPlace": "Cypress Court cul-de-sac (invented)",
+      "foundAt": "2026-11-29T02:56:00-06:00"
+    },
+    {
+      "kind": "OTHER",
+      "description": "Guinea pig, brown and white, in a small cage.",
+      "foundPlace": "Behind the Kessler Avenue laundromat (invented)",
+      "foundAt": "2026-11-29T03:42:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Shih tzu, white and gold, matted coat.",
+      "foundPlace": "Old Mill Road under the overpass (invented)",
+      "foundAt": "2026-11-29T04:28:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Brown tabby, large, very loud.",
+      "foundPlace": "Harbor Road car park (invented)",
+      "foundAt": "2026-11-29T05:14:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Rottweiler, young, black and tan, chain collar.",
+      "foundPlace": "Bayou Lane near the pumping station (invented)",
+      "foundAt": "2026-11-29T06:00:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Black and white cat, notched right ear.",
+      "foundPlace": "Dunmore Street church steps (invented)",
+      "foundAt": "2026-11-29T06:46:00-06:00"
+    },
+    {
+      "kind": "BIRD",
+      "description": "Two zebra finches in one cage.",
+      "foundPlace": "Marlow Elementary school yard (invented)",
+      "foundAt": "2026-11-29T07:32:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Corgi, red and white, short legs, wet.",
+      "foundPlace": "Seawall Drive boat ramp (invented)",
+      "foundAt": "2026-11-29T08:18:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Grey cat, short hair, yellow collar, no tag.",
+      "foundPlace": "Pine Hollow trailhead (invented)",
+      "foundAt": "2026-11-29T09:04:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Jack Russell, white with brown face, energetic.",
+      "foundPlace": "Corner of Elm and 3rd (invented)",
+      "foundAt": "2026-11-29T09:50:00-06:00"
+    },
+    {
+      "kind": "RABBIT",
+      "description": "Grey rabbit, upright ears, thin.",
+      "foundPlace": "Alder Street by the canal bridge (invented)",
+      "foundAt": "2026-11-29T10:36:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Great Dane, black, very large, gentle.",
+      "foundPlace": "Fenwick Park picnic shelter (invented)",
+      "foundAt": "2026-11-29T11:22:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Orange kitten, about eight weeks, hungry.",
+      "foundPlace": "Cypress Court cul-de-sac (invented)",
+      "foundAt": "2026-11-29T12:08:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Schnauzer, salt and pepper, blue collar.",
+      "foundPlace": "Behind the Kessler Avenue laundromat (invented)",
+      "foundAt": "2026-11-29T12:54:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Maine coon type, brown, very large.",
+      "foundPlace": "Old Mill Road under the overpass (invented)",
+      "foundAt": "2026-11-29T13:40:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Cocker spaniel, buff, long ears, shy.",
+      "foundPlace": "Harbor Road car park (invented)",
+      "foundAt": "2026-11-29T14:26:00-06:00"
+    },
+    {
+      "kind": "OTHER",
+      "description": "Ferret, sable, wearing a small harness.",
+      "foundPlace": "Bayou Lane near the pumping station (invented)",
+      "foundAt": "2026-11-29T15:12:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Pug, fawn, black face, snores.",
+      "foundPlace": "Dunmore Street church steps (invented)",
+      "foundAt": "2026-11-29T15:58:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Russian blue type, slim, green eyes.",
+      "foundPlace": "Marlow Elementary school yard (invented)",
+      "foundAt": "2026-11-29T16:44:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Australian shepherd, merle, docked tail.",
+      "foundPlace": "Seawall Drive boat ramp (invented)",
+      "foundAt": "2026-11-29T17:30:00-06:00"
+    },
+    {
+      "kind": "BIRD",
+      "description": "Cockatiel, grey with yellow head.",
+      "foundPlace": "Pine Hollow trailhead (invented)",
+      "foundAt": "2026-11-29T18:16:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "White cat with grey patches, deaf.",
+      "foundPlace": "Corner of Elm and 3rd (invented)",
+      "foundAt": "2026-11-29T19:02:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Bulldog, white and brown, overweight.",
+      "foundPlace": "Alder Street by the canal bridge (invented)",
+      "foundAt": "2026-11-29T19:48:00-06:00"
+    },
+    {
+      "kind": "RABBIT",
+      "description": "Dutch rabbit, black and white.",
+      "foundPlace": "Fenwick Park picnic shelter (invented)",
+      "foundAt": "2026-11-29T20:34:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Black kitten, white spot on chest.",
+      "foundPlace": "Cypress Court cul-de-sac (invented)",
+      "foundAt": "2026-11-29T21:20:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Greyhound, grey, thin, green coat.",
+      "foundPlace": "Behind the Kessler Avenue laundromat (invented)",
+      "foundAt": "2026-11-29T22:06:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Mixed terrier, black, wiry hair, small.",
+      "foundPlace": "Old Mill Road under the overpass (invented)",
+      "foundAt": "2026-11-29T22:52:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Ginger and white cat, collar with a broken buckle.",
+      "foundPlace": "Harbor Road car park (invented)",
+      "foundAt": "2026-11-29T23:38:00-06:00"
+    },
+    {
+      "kind": "OTHER",
+      "description": "Bearded dragon, found in a plastic tub.",
+      "foundPlace": "Bayou Lane near the pumping station (invented)",
+      "foundAt": "2026-11-30T00:24:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Labrador puppy, chocolate, about four months.",
+      "foundPlace": "Dunmore Street church steps (invented)",
+      "foundAt": "2026-11-30T01:10:00-06:00"
+    },
+    {
+      "kind": "CAT",
+      "description": "Bengal type, spotted coat, very active.",
+      "foundPlace": "Marlow Elementary school yard (invented)",
+      "foundAt": "2026-11-30T01:56:00-06:00"
+    },
+    {
+      "kind": "DOG",
+      "description": "Basset hound, tricolour, droopy ears.",
+      "foundPlace": "Seawall Drive boat ramp (invented)",
+      "foundAt": "2026-11-30T02:42:00-06:00"
+    },
+    {
+      "kind": "BIRD",
+      "description": "White dove, ring on one leg.",
+      "foundPlace": "Pine Hollow trailhead (invented)",
+      "foundAt": "2026-11-30T03:28:00-06:00"
+    },
+    {
+      "kind": "RABBIT",
+      "description": "Lionhead rabbit, fawn, fluffy mane.",
+      "foundPlace": "Corner of Elm and 3rd (invented)",
+      "foundAt": "2026-11-30T04:14:00-06:00"
+    }
+  ]
+}
