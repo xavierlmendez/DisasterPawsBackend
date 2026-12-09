@@ -54,13 +54,23 @@ Done when: a found report exists and names its holder.
 Done when: a decision is recorded in the audit trail, and an introduction was sent if and only
 if the decision was "approved".
 
-## 4. A reunion is confirmed
+## 4. An owner closes her report
 
-1. Maya confirms the pet is home.
-2. Both reports close. Any other open suggestions for them are withdrawn.
-3. The reunion is counted for that disaster.
+1. Maya opens her report by its link and presses "Close this report". The button is always
+   there and says nothing about a match.
+2. She is asked one question, "What happened?", with nothing chosen for her: my pet is home, my
+   pet has died, or I've stopped looking.
+3. Her report closes with that reason. Its open match suggestions are withdrawn, so nobody is
+   asked to contact her.
+4. If her pet is home, a reunion is counted for that disaster, whether or not the app matched
+   them. If a coordinator had approved exactly one match, that found report closes with hers
+   and is linked to the reunion.
+5. If her pet has died or she has stopped looking, nothing is counted.
 
-Done when: the lost report and the found report are closed and linked to one reunion.
+Done when: the lost report is closed with its reason; a pet that is home has one reunion; and
+where a match was approved, the found report is closed and linked to it.
+
+Withdrawing the open suggestions on the found report's side is a later step.
 
 ## Open questions
 

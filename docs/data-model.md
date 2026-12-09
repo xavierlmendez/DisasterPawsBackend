@@ -4,7 +4,8 @@ The tables DisasterPaws stores, and why each one exists. The schema itself is
 [prisma/schema.prisma](../prisma/schema.prisma); the words are defined in
 [CONTEXT.md](../CONTEXT.md); the flows these tables serve are in [user-flows.md](user-flows.md).
 
-Status: drafted on day 2. The schema passes `prisma validate`. No migration has been run yet.
+Status: drafted on day 2 and in use since day 3. The migrations are in `prisma/migrations/`; the
+latest is day 7's, which adds why and when a report was closed.
 
 ```mermaid
 erDiagram
@@ -18,7 +19,8 @@ erDiagram
     Decision ||--o| Introduction : "approves"
     MatchSuggestion ||--o| Introduction : "leads to"
     LostReport ||--o| Reunion : "ends in"
-    FoundReport ||--o| Reunion : "ends in"
+    FoundReport |o--o| Reunion : "may end in"
+    Disaster ||--o{ Reunion : counts
 ```
 
 ## How it grew
@@ -51,6 +53,37 @@ One table became nine.
 - **One suggestion per pair.** A lost report and a found report can be suggested to each other
   once (`@@unique([lostReportId, foundReportId])`).
 - **One reunion per report.** `Reunion` is unique on each side.
+- **A closed report says why.** A report is `OPEN` exactly when `closedReason` and `closedAt`
+  are both empty. A check constraint on `LostReport` and on `FoundReport` refuses anything else.
+- **A reunion's found report and its `how` agree.** `how` is `THROUGH_MATCH` exactly when
+  `foundReportId` is set. A check constraint on `Reunion` refuses anything else.
+
+## Closing a report (day 7)
+
+An owner closes her lost report from her return link by answering "What happened?". The code is
+`src/reports/close-lost-report.ts`; what it does is in [architecture.md](architecture.md).
+
+| Table | Change | Why |
+|---|---|---|
+| `LostReport`, `FoundReport` | `closedReason` and `closedAt`, both empty while the report is open | `CLOSED` alone cannot say why, and the reasons must never be confused |
+| `Reunion` | `foundReportId` is optional; `how` added; `disasterId` added, with an index | A pet that came home by itself is a reunion with no found report. The count can still be split by how, and it is kept per disaster even if a report is later deleted |
+
+`closedReason` is one of:
+
+| Reason | Set by |
+|---|---|
+| `REUNITED` | The owner says her pet is home. Also set on the found report linked to the reunion |
+| `DECEASED` | The owner says her pet has died |
+| `WITHDRAWN_BY_OWNER` | The owner has stopped looking |
+| `EXPIRED` | Not used yet (day 54) |
+| `DELETED` | Not used yet (day 53) |
+
+`Reunion.how` is `THROUGH_MATCH` when exactly one approved introduction existed for the lost
+report and its found report was linked, and `ANOTHER_WAY` otherwise. It is kept for the count
+and the audit trail and is never shown to the owner (architecture rule 1).
+
+Two cases where the link is not what happened are written down in
+[architecture.md](architecture.md#closing-a-lost-report).
 - **The audit trail only grows.** `AuditEntry` rows are added, never changed. The application
   has no update or delete for it.
 
