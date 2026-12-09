@@ -155,6 +155,87 @@ hears anything. The coordinator's name is whatever was typed, not checked agains
 because there is no sign-in yet. That is one more reason these endpoints must not be exposed.
 The audit entries name the decision and its outcome only, never the note or report text.
 
+### Closing a lost report
+
+The owner closes her report from her return link by answering "What happened?". `outcome` is
+`HOME` (my pet is home), `DIED` (my pet has died) or `STOPPED_LOOKING` (I've stopped looking):
+
+```sh
+curl -X POST localhost:4000/lost-reports/by-token/<returnToken>/close \
+  -H 'content-type: application/json' -d '{ "outcome": "HOME" }'
+```
+
+Answers `200 { status: "CLOSED", closedReason, closedAt, reunion }`, where `closedReason` is
+`REUNITED`, `DECEASED` or `WITHDRAWN_BY_OWNER` and `reunion` is `{ id, confirmedAt }` for
+`HOME` and `null` otherwise. The answer looks the same whether or not a match was approved: it
+never says how the pet got home or names a found report. Sending the same outcome again gives
+the same `200` and writes nothing. A different outcome on a closed report is
+`409 { error: "already_closed", closedReason, closedAt }`. A missing or unknown outcome is
+`400 { error: "invalid_close", issues }`; an unknown token is `404 { error: "not_found" }`.
+`GET /lost-reports/by-token/<returnToken>` also returns `closedReason` and `closedAt` (both
+`null` while the report is open).
+
+Closing withdraws the report's pending and needs-information match suggestions, so they leave
+the queue. "My pet is home" makes a reunion. When exactly one approved introduction exists for
+the report, its found report is closed too and linked to the reunion; otherwise the reunion has
+no found report. See [architecture.md](architecture.md#closing-a-lost-report).
+
+Count the pets home in one disaster (`200 { count }`, or `404 { error: "unknown_disaster" }`):
+
+```sh
+curl localhost:4000/disasters/<id>/reunions/count
+```
+
+It gives only the total. How each pet got home is kept in the database and not returned here:
+the endpoint has no sign-in, and a split could tell an owner whether her report had an approved
+match.
+
+### Day 7 story
+
+Maya's dog is home. File her lost report and keep the `returnToken` from the answer:
+
+```sh
+curl -X POST localhost:4000/lost-reports -H 'content-type: application/json' -d '{
+  "disasterId": "<id>", "kind": "DOG",
+  "description": "Beagle, brown and white, red collar with no tag.",
+  "lastSeenPlace": "Front porch on Alder Street, near the canal (invented)",
+  "lastSeenAt": "2026-11-20T18:00:00-06:00",
+  "contact": { "name": "Maya", "phone": "555-0163" }
+}'
+```
+
+Derik files a found report for the same dog. The matcher suggests the pair:
+
+```sh
+curl -X POST localhost:4000/found-reports -H 'content-type: application/json' -d '{
+  "disasterId": "<id>", "kind": "DOG",
+  "description": "Beagle, brown and white, red collar, no tag.",
+  "foundPlace": "Alder Street by the canal bridge (invented)",
+  "foundAt": "2026-11-20T23:00:00-06:00",
+  "holderKind": "FINDER",
+  "contact": { "name": "Derik", "email": "finder@example.com" }
+}'
+```
+
+Abby, the coordinator, finds the suggestion's `id` in the queue and approves it. This creates
+the introduction; nothing is sent:
+
+```sh
+curl 'localhost:4000/match-suggestions?disasterId=<id>'
+curl -X POST localhost:4000/match-suggestions/<suggestionId>/decisions \
+  -H 'content-type: application/json' \
+  -d '{ "outcome": "APPROVED", "coordinator": "Abby", "note": "Same red collar, same street." }'
+```
+
+Maya closes her report as home. Both reports are now closed and linked to one reunion, and the
+count is 1:
+
+```sh
+curl -X POST localhost:4000/lost-reports/by-token/<returnToken>/close \
+  -H 'content-type: application/json' -d '{ "outcome": "HOME" }'
+curl localhost:4000/disasters/<id>/reunions/count
+```
+
 ### The matcher
 
 Filing a lost or found report runs the matcher. It compares the new report with the open reports

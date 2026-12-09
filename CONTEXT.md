@@ -59,7 +59,8 @@ first moment either side learns anything about the other.
 _Avoid_: Notification, alert, contact
 
 **Reunion**:
-An owner's confirmation that the pet is back with them. The outcome the product counts.
+An owner's confirmation that the pet is back with them. The outcome the product counts, whether
+or not the pet came home through a match: a reunion can have no found report.
 _Avoid_: Resolution, closure, success
 
 **Audit trail**:

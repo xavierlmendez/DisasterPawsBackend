@@ -3,6 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { suggestAfterFiling } from '../matcher/run.js';
+import { CLOSE_OUTCOMES, closeLostReport } from '../reports/close-lost-report.js';
 import { FIVE_MINUTES_MS, contactSchema, coordinate, toIssues } from './report-fields.js';
 
 const lostReportBody = z.object({
@@ -31,6 +32,15 @@ const lostReportBody = z.object({
   lastSeenLng: coordinate(180),
   contact: contactSchema
 }, { error: 'The report could not be read. Try sending it again.' });
+
+const closeBody = z.object(
+  {
+    outcome: z.enum(CLOSE_OUTCOMES, {
+      error: 'Choose what happened: my pet is home, my pet has died, or I have stopped looking.'
+    })
+  },
+  { error: 'The answer could not be read. Try sending it again.' }
+);
 
 export async function lostReportRoutes(app: FastifyInstance, { prisma }: { prisma: PrismaClient }) {
   app.post('/lost-reports', async (req, reply) => {
@@ -74,10 +84,29 @@ export async function lostReportRoutes(app: FastifyInstance, { prisma }: { prism
         description: true,
         lastSeenAt: true,
         lastSeenPlace: true,
+        closedReason: true,
+        closedAt: true,
         disaster: { select: { id: true, name: true, region: true } }
       }
     });
     if (!report) return reply.code(404).send({ error: 'not_found' });
     return report;
+  });
+
+  // The owner closes her report: "What happened?" The answer is the same shape whether or not a
+  // match was approved (architecture rule 1); the work is in src/reports/close-lost-report.ts.
+  app.post<{ Params: { token: string } }>('/lost-reports/by-token/:token/close', async (req, reply) => {
+    const parsed = closeBody.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'invalid_close', issues: toIssues(parsed.error) });
+    }
+    const result = await closeLostReport(prisma, { returnToken: req.params.token, outcome: parsed.data.outcome });
+
+    if (result.kind === 'not_found') return reply.code(404).send({ error: 'not_found' });
+    if (result.kind === 'already_closed') {
+      const { closedReason, closedAt } = result;
+      return reply.code(409).send({ error: 'already_closed', closedReason, closedAt });
+    }
+    return reply.code(200).send(result.record);
   });
 }

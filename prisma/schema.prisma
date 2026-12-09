@@ -42,6 +42,22 @@ enum DecisionOutcome {
   NEEDS_INFO
 }
 
+/// Why a report was closed. A CLOSED report always has one; an OPEN report never does.
+enum CloseReason {
+  REUNITED
+  DECEASED
+  WITHDRAWN_BY_OWNER
+  EXPIRED
+  DELETED
+}
+
+/// How a pet got home: through an approved match, or another way (it came home by itself, a
+/// neighbour brought it back). Never shown to the owner (architecture rule 1).
+enum ReunionHow {
+  THROUGH_MATCH
+  ANOTHER_WAY
+}
+
 /// A named emergency in an area. Every report belongs to exactly one.
 model Disaster {
   id           String        @id @default(cuid())
@@ -51,6 +67,7 @@ model Disaster {
   endedAt      DateTime?
   lostReports  LostReport[]
   foundReports FoundReport[]
+  reunions     Reunion[]
 }
 
 /// An owner's description of a missing pet.
@@ -67,6 +84,9 @@ model LostReport {
   lastSeenLat   Float?
   lastSeenLng   Float?
   status        ReportStatus      @default(OPEN)
+  /// Set exactly when status is CLOSED (a check constraint in the migration enforces it).
+  closedReason  CloseReason?
+  closedAt      DateTime?
   /// Lets the owner come back to the report without an account.
   returnToken   String            @unique @default(cuid())
   contact       ContactDetails    @relation(fields: [contactId], references: [id])
@@ -79,24 +99,27 @@ model LostReport {
 
 /// A finder's or shelter's description of an animal, and who has it now.
 model FoundReport {
-  id          String            @id @default(cuid())
-  createdAt   DateTime          @default(now())
-  disaster    Disaster          @relation(fields: [disasterId], references: [id])
-  disasterId  String
-  kind        AnimalKind
-  description String
-  photoUrl    String?
-  foundAt     DateTime
-  foundPlace  String
-  foundLat    Float?
-  foundLng    Float?
-  holderKind  HolderKind
-  shelterName String?
-  status      ReportStatus      @default(OPEN)
-  contact     ContactDetails    @relation(fields: [contactId], references: [id])
-  contactId   String            @unique
-  suggestions MatchSuggestion[]
-  reunion     Reunion?
+  id           String            @id @default(cuid())
+  createdAt    DateTime          @default(now())
+  disaster     Disaster          @relation(fields: [disasterId], references: [id])
+  disasterId   String
+  kind         AnimalKind
+  description  String
+  photoUrl     String?
+  foundAt      DateTime
+  foundPlace   String
+  foundLat     Float?
+  foundLng     Float?
+  holderKind   HolderKind
+  shelterName  String?
+  status       ReportStatus      @default(OPEN)
+  /// Set exactly when status is CLOSED (a check constraint in the migration enforces it).
+  closedReason CloseReason?
+  closedAt     DateTime?
+  contact      ContactDetails    @relation(fields: [contactId], references: [id])
+  contactId    String            @unique
+  suggestions  MatchSuggestion[]
+  reunion      Reunion?
 
   @@index([disasterId, kind, status])
 }
@@ -158,14 +181,23 @@ model Introduction {
   holderNotifiedAt DateTime?
 }
 
-/// An owner's confirmation that the pet is home. Closes both reports.
+/// An owner's confirmation that the pet is home. Closes the lost report. When exactly one
+/// approved introduction exists for it, the found report from that match is linked and closed
+/// too (how = THROUGH_MATCH); otherwise there is no found report (how = ANOTHER_WAY). A check
+/// constraint in the migration keeps how and foundReportId in step. disasterId keeps the count
+/// per disaster even if a report is later deleted.
 model Reunion {
-  id            String      @id @default(cuid())
-  confirmedAt   DateTime    @default(now())
-  lostReport    LostReport  @relation(fields: [lostReportId], references: [id])
-  lostReportId  String      @unique
-  foundReport   FoundReport @relation(fields: [foundReportId], references: [id])
-  foundReportId String      @unique
+  id            String       @id @default(cuid())
+  confirmedAt   DateTime     @default(now())
+  disaster      Disaster     @relation(fields: [disasterId], references: [id])
+  disasterId    String
+  how           ReunionHow
+  lostReport    LostReport   @relation(fields: [lostReportId], references: [id])
+  lostReportId  String       @unique
+  foundReport   FoundReport? @relation(fields: [foundReportId], references: [id], onDelete: Restrict)
+  foundReportId String?      @unique
+
+  @@index([disasterId])
 }
 
 /// The ordered record of every decision and introduction. Rows are only ever added.
