@@ -127,11 +127,14 @@ curl localhost:4000/match-suggestions/<suggestionId>
 ```
 
 Record a coordinator's decision. `outcome` is `APPROVED`, `REJECTED` or `NEEDS_INFO`;
-`coordinator` is the name of the person deciding; `note` is required to reject or to ask for more
-information, and optional to approve. Answers `201 { decision, suggestion, introduction }`,
-`400 invalid_decision`, `404 unknown_suggestion`, or `409 already_decided` with the current status
-when the suggestion is already approved, rejected or withdrawn. A suggestion marked `NEEDS_INFO`
-can still be decided again.
+`coordinator` is the name of the person deciding; `note` is required to reject and optional
+otherwise. `NEEDS_INFO` must also carry `askSide` (`OWNER` or `HOLDER`) and `question` (a key from
+`GET /info-request-questions`); `APPROVED` and `REJECTED` must not. Answers
+`201 { decision, suggestion, introduction, infoRequest }` (`infoRequest` is `{ id, side, question }`
+for an ask, `null` otherwise), `400 invalid_decision`, `404 unknown_suggestion`,
+`409 already_decided` with the current status when the suggestion is already approved, rejected or
+withdrawn, or `409 { error: "request_open" }` when the side asked has not answered its last
+question on this suggestion. A suggestion marked `NEEDS_INFO` can still be decided again.
 
 ```sh
 curl -X POST localhost:4000/match-suggestions/<suggestionId>/decisions \
@@ -143,6 +146,26 @@ curl -X POST localhost:4000/match-suggestions/<suggestionId>/decisions \
 read the queue, which holds the text of owners' and finders' reports, and can record a decision
 under any name. Do not expose them outside your own machine until coordinator sign-in exists.
 They never return contact details.
+
+Ask the holder whether the animal wears a collar (the note is optional and seen by coordinators
+only):
+
+```sh
+curl -X POST localhost:4000/match-suggestions/<suggestionId>/decisions \
+  -H 'content-type: application/json' \
+  -d '{ "outcome": "NEEDS_INFO", "coordinator": "Abby", "askSide": "HOLDER", "question": "COLLAR" }'
+```
+
+The set questions, with a label for the coordinator and the exact sentence each side reads
+(`200 { questions: [{ key, label, ownerReads, holderReads }] }`):
+
+```sh
+curl localhost:4000/info-request-questions
+```
+
+Each suggestion in the queue carries `infoRequests`, oldest first:
+`{ id, createdAt, side, question, answer, answeredAt }`. The status stays `NEEDS_INFO` when an
+answer arrives.
 
 ### What approving does and does not do
 
@@ -238,6 +261,25 @@ curl -X POST localhost:4000/lost-reports/by-token/<returnToken>/close \
 curl localhost:4000/disasters/<id>/reunions/count
 ```
 
+### Answering a question
+
+`GET /lost-reports/by-token/<returnToken>` and `GET /found-reports/by-token/<returnToken>` carry
+`infoRequests`: this side's questions on this report, `{ id, askedAt, question, answeredAt }`, where
+`question` is the sentence for this side. An unanswered one is listed only while its suggestion is
+`NEEDS_INFO`. The answer is never returned here. The person answers with:
+
+```sh
+curl -X POST localhost:4000/lost-reports/by-token/<returnToken>/info-requests/<infoRequestId>/answer \
+  -H 'content-type: application/json' -d '{ "answer": "A red collar with a small bell, no tag." }'
+```
+
+(or the same under `/found-reports`). Answers `200 { id, answeredAt }`;
+`400 { error: "invalid_answer", issues }` for an empty answer or one over 1000 characters;
+`404 {"error":"not_found"}` for a link that opens nothing or a request that is not this report's
+and this side's; `409 { error: "already_answered" }`; or `409 { error: "no_longer_needed" }` when
+the suggestion was decided or withdrawn. The checks run in this order: the token's shape, the body,
+the database.
+
 ### Return links
 
 Every lost and found report has a return token: 32 base64url characters from `newReturnToken()`
@@ -256,8 +298,9 @@ shelterName, closedReason, closedAt, disaster: { id, name, region } }`. `closedR
 `closedAt` are `null` while it is open; today only `REUNITED` closes a found report. No contact
 details, no suggestion, no lost report, no `how`.
 
-On all three by-token routes (`GET /lost-reports/by-token/:token`,
-`GET /found-reports/by-token/:token`, `POST /lost-reports/by-token/:token/close`), a link that opens
+On every by-token route (`GET /lost-reports/by-token/:token`,
+`GET /found-reports/by-token/:token`, `POST /lost-reports/by-token/:token/close` and the two answer
+routes), a link that opens
 nothing is answered `404 {"error":"not_found"}`, byte for byte the same whether the token is
 unknown, malformed (not 32 base64url characters; refused before the database is asked), or a
 token of the other kind of report. Every answer on these routes carries `Cache-Control: no-store`.
@@ -281,6 +324,21 @@ Build the demo state on a fresh database (after `npm run db:seed`), with the API
    closed as `REUNITED`; its page says the animal is back with its owner.
 
 Write the links down only in a file outside the repository, never in a tracked file.
+
+### Day 9 story
+
+Build the demo state on a fresh database (after `npm run db:seed`), with the API running:
+
+1. File Maya's lost report for Biscuit, as in the day 7 story.
+2. Rosa's shelter lists three animals in one batch, one of them a brown and white beagle mix found
+   near Alder Street a few hours after Biscuit was last seen. The matcher suggests it for Maya.
+3. Derik files a found report for a different animal (a cat), which matches nothing.
+4. Abby asks the shelter about a collar:
+   `{ "outcome": "NEEDS_INFO", "coordinator": "Abby", "askSide": "HOLDER", "question": "COLLAR" }`.
+
+The shelter beagle's page now shows "Is the animal wearing a collar, a tag or a harness? Describe
+it."; Maya's and Derik's pages show nothing about it. Keep the links in a file outside the
+repository.
 
 ### The matcher
 

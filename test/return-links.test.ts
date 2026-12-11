@@ -162,6 +162,7 @@ after(async () => {
   await prisma.reunion.deleteMany({ where: inMine });
   const suggestionIds = suggestions.map((s) => s.id);
   await prisma.introduction.deleteMany({ where: { suggestionId: { in: suggestionIds } } });
+  await prisma.infoRequest.deleteMany({ where: { suggestionId: { in: suggestionIds } } });
   await prisma.decision.deleteMany({ where: { suggestionId: { in: suggestionIds } } });
   await prisma.matchSuggestion.deleteMany({ where: { id: { in: suggestionIds } } });
   await prisma.lostReport.deleteMany({ where: inMine });
@@ -261,8 +262,9 @@ describe('GET /found-reports/by-token/:token', () => {
     const json = res.json();
     assert.deepEqual(Object.keys(json).sort(), [
       'closedAt', 'closedReason', 'createdAt', 'description', 'disaster', 'foundAt', 'foundPlace', 'holderKind',
-      'id', 'kind', 'shelterName', 'status'
+      'id', 'infoRequests', 'kind', 'shelterName', 'status'
     ]);
+    assert.deepEqual(json.infoRequests, []);
     assert.deepEqual(Object.keys(json.disaster).sort(), ['id', 'name', 'region']);
     assert.equal(json.id, filed.id);
     assert.equal(json.kind, 'DOG');

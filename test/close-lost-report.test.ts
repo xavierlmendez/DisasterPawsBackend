@@ -187,6 +187,7 @@ after(async () => {
   await prisma.reunion.deleteMany({ where: inMine });
   const suggestionIds = suggestions.map((s) => s.id);
   await prisma.introduction.deleteMany({ where: { suggestionId: { in: suggestionIds } } });
+  await prisma.infoRequest.deleteMany({ where: { suggestionId: { in: suggestionIds } } });
   await prisma.decision.deleteMany({ where: { suggestionId: { in: suggestionIds } } });
   await prisma.matchSuggestion.deleteMany({ where: { id: { in: suggestionIds } } });
   await prisma.lostReport.deleteMany({ where: inMine });
@@ -437,7 +438,10 @@ describe('what a close does to match suggestions', () => {
     const lost = await makeLost();
     const pending = await makeSuggestion(lost.id, (await makeFound()).id);
     const needsInfo = await makeSuggestion(lost.id, (await makeFound()).id);
-    await decide(prisma, { suggestionId: needsInfo, outcome: 'NEEDS_INFO', coordinator: COORDINATOR, note: 'Ask about the collar.' });
+    await decide(prisma, {
+      suggestionId: needsInfo, outcome: 'NEEDS_INFO', coordinator: COORDINATOR, note: 'Ask about the collar.',
+      askSide: 'OWNER', question: 'COLLAR'
+    });
     const rejected = await makeSuggestion(lost.id, (await makeFound()).id);
     await decide(prisma, { suggestionId: rejected, outcome: 'REJECTED', coordinator: COORDINATOR, note: 'Different dog.' });
 
@@ -530,9 +534,10 @@ describe('GET /lost-reports/by-token/:token after a close', () => {
     assertNothingAboutMatches(res.body, [foundReportId]);
     const json = res.json();
     assert.deepEqual(Object.keys(json).sort(), [
-      'closedAt', 'closedReason', 'createdAt', 'description', 'disaster', 'id', 'kind', 'lastSeenAt',
-      'lastSeenPlace', 'status'
+      'closedAt', 'closedReason', 'createdAt', 'description', 'disaster', 'id', 'infoRequests', 'kind',
+      'lastSeenAt', 'lastSeenPlace', 'status'
     ]);
+    assert.deepEqual(json.infoRequests, []);
     assert.equal(json.status, 'CLOSED');
     assert.equal(json.closedReason, 'REUNITED');
     assert.equal(json.closedAt, closed.closedAt);

@@ -2,6 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { suggestAfterFiling } from '../matcher/run.js';
+import { infoRequestsForReport } from '../info-requests/info-requests.js';
+import { answerInfoRequestHandler } from './info-request-answer.js';
 import { guardByTokenRoute, newReturnToken, sendLinkNotFound } from '../reports/return-token.js';
 import { FIVE_MINUTES_MS, contactSchema, coordinate, optionalText, toIssues } from './report-fields.js';
 
@@ -189,6 +191,15 @@ export async function foundReportRoutes(app: FastifyInstance, { prisma }: { pris
       }
     });
     if (!report) return sendLinkNotFound(reply);
-    return report;
+    // Only this side's questions on this report, in this side's wording. Never an answer.
+    return { ...report, infoRequests: await infoRequestsForReport(prisma, 'HOLDER', report.id) };
   });
+
+  // The holder answers a coordinator's question from the report's page. The request must be this
+  // report's and asked of this side; anything else gets the one "opens nothing" answer.
+  app.post<{ Params: { token: string; id: string } }>(
+    '/found-reports/by-token/:token/info-requests/:id/answer',
+    { onRequest: guardByTokenRoute },
+    answerInfoRequestHandler(prisma, 'HOLDER')
+  );
 }

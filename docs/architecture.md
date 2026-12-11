@@ -34,7 +34,7 @@ flowchart TB
 |---|---|---|
 | Web app | Reporting forms for owners, finders and shelters; the coordinator's queue | Next.js, TypeScript |
 | API | Accepts reports, serves the queue, records decisions | Fastify, TypeScript |
-| Database | Nine tables: disasters, lost reports, found reports, contact details, match suggestions, decisions, introductions, reunions and the audit trail; see [data-model.md](data-model.md) | PostgreSQL through Prisma |
+| Database | Ten tables: disasters, lost reports, found reports, contact details, match suggestions, decisions, info requests, introductions, reunions and the audit trail; see [data-model.md](data-model.md) | PostgreSQL through Prisma |
 | Matcher | Compares new reports with open ones and writes match suggestions with reasons | Starts as rules (kind, distance, time); a model for descriptions and photos comes later |
 | Coordinator's queue | Holds every match suggestion until a coordinator decides | Part of the API and the web app |
 | Notifier | Sends introductions | Reads approved decisions only |
@@ -139,6 +139,49 @@ found report, and only through an approved match (day 7), so a holder who opens 
 can infer that a match was approved. The day 8 plan chose to show it and to thank the holder. It
 is noted here because it is the one thing a holder's page says about the other side, and with the
 day 7 gap above (a pet that came home another way) it can even be wrong.
+
+## Asking for more
+
+Added on day 9. A coordinator who cannot decide yet asks one side of a suggestion one question.
+The ask is a `NEEDS_INFO` decision that names a side (`OWNER` or `HOLDER`) and a set question; the
+decision, the `InfoRequest` and two audit entries (`decision.recorded`, `info_request.created`) are
+written in one transaction in `src/decisions/decide.ts`.
+
+- **The return-link page is the channel.** No notifier exists yet, so a question reaches a person
+  only when they open their own report's link. It shows there, above "What you reported", and
+  nowhere else. The other side's page does not change. There is no "seen" marker: recording when
+  a page was first opened would need a GET that writes, and a link preview would trip it.
+- **Set questions only.** The person reads one of four sentences fixed in
+  `src/info-requests/questions.ts`, written for their side and about their own report, and never
+  saying why it is asked. No free text from the coordinator reaches a person (rule 1): "a beagle
+  was found by the canal" would tell Maya about Derik. The coordinator's own words stay in the
+  decision's note. A free-text line can come with day 13, when text is checked.
+- **The answer goes one way.** `POST /lost-reports/by-token/:token/info-requests/:id/answer` (and
+  the same under `/found-reports`) stores it once, with a conditional update so two at once store
+  one, and the coordinator reads it in the queue beside the suggestion. The page never shows the
+  answer back, not even to its writer (rule 2: it could hold a phone number); it says it was sent,
+  and when. Day 13 checks answers.
+- **What a page gets.** Only this side's requests on this report: the request's id, when it was
+  asked, the sentence and when it was answered. Never the answer, a suggestion or decision id, the
+  coordinator's name, the note or the question's key. An unanswered question is listed only while
+  its suggestion is `NEEDS_INFO`; after a decision or a close it is no longer asked, and an answer
+  to it is refused with `409 no_longer_needed`.
+- **Day 8's rules cover the new route**: `guardByTokenRoute` first, `Cache-Control: no-store`, the
+  one `404 {"error":"not_found"}` for a link that opens nothing or a request that is not this
+  report's and this side's, and no token in a log line.
+- **One open question per side per suggestion.** A second ask to a side that has not answered is
+  `409 request_open`; a partial unique index holds it if two asks race. The other side can be asked,
+  and the same side again after it answers.
+- Audit entries hold ids and the side: `info_request.created` (actor: the coordinator) and
+  `info_request.answered` (actor `owner` or `holder`). Never the sentence, the answer or the note.
+
+**Forward flag to day 56 (ordering problem 2).** Rule 1 says the notifier reads approved decisions
+and nothing else. A question is a message to a person with no approved decision behind it, so when
+questions start being delivered by the notifier, rule 1 has to be restated first: only an
+introduction needs an approved decision, and no other message may say anything about the other
+side. ADR 0001 then gets an amendment or a successor. Until then a question is never sent; it waits
+on the page. If questions sit unseen because nobody reopens their link, a minimal delivery path,
+and the restated rule, move ahead of day 56.
 
 ## Not decided yet
 
