@@ -2,6 +2,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from '../src/app.js';
+import { newReturnToken } from '../src/reports/return-token.js';
 import { decide } from '../src/decisions/decide.js';
 import { suggestForLostReport } from '../src/matcher/run.js';
 
@@ -45,6 +46,7 @@ async function makeLost(inDisaster = disasterId) {
       lastSeenPlace: LOST_PLACE,
       lastSeenLat: 29.95,
       lastSeenLng: -90.07,
+      returnToken: newReturnToken(),
       contact: { create: { name: OWNER_NAME, phone: OWNER_PHONE, email: OWNER_EMAIL } }
     },
     select: { id: true, returnToken: true }
@@ -62,6 +64,7 @@ async function makeFound(inDisaster = disasterId) {
       foundLat: 29.95,
       foundLng: -90.07,
       holderKind: 'FINDER',
+      returnToken: newReturnToken(),
       contact: { create: { name: FINDER_NAME, phone: FINDER_PHONE, email: FINDER_EMAIL } }
     },
     select: { id: true }
@@ -102,13 +105,20 @@ function count(id: string) {
   return app.inject({ method: 'GET', url: `/disasters/${id}/reunions/count` });
 }
 
-// Rows this file can have written. Scoped to its own disasters (and to the owner's audit
-// entries, which only closes write), because other test files run at the same time.
+// Rows this file can have written. Scoped to its own disasters, and to the owner's audit entries
+// about its own rows, because other test files run at the same time (return-links.test.ts closes
+// reports too).
 async function writes() {
   const inMine = { disasterId: { in: createdDisasterIds } };
+  const subjects = [
+    ...(await prisma.lostReport.findMany({ where: inMine, select: { id: true } })),
+    ...(await prisma.foundReport.findMany({ where: inMine, select: { id: true } })),
+    ...(await prisma.reunion.findMany({ where: inMine, select: { id: true } })),
+    ...(await prisma.matchSuggestion.findMany({ where: { lostReport: inMine }, select: { id: true } }))
+  ].map((r) => r.id);
   return {
     reunions: await prisma.reunion.count({ where: inMine }),
-    audit: await prisma.auditEntry.count({ where: { actor: 'owner' } }),
+    audit: await prisma.auditEntry.count({ where: { actor: 'owner', subjectId: { in: subjects } } }),
     closedLost: await prisma.lostReport.count({ where: { ...inMine, status: 'CLOSED' } }),
     closedFound: await prisma.foundReport.count({ where: { ...inMine, status: 'CLOSED' } }),
     withdrawn: await prisma.matchSuggestion.count({ where: { lostReport: inMine, status: 'WITHDRAWN' } })

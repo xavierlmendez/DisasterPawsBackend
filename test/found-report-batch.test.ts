@@ -225,7 +225,7 @@ describe('POST /found-reports/batch', () => {
     const json = res.json();
     assert.deepEqual(Object.keys(json), ['reports']);
     for (const r of json.reports) {
-      assert.deepEqual(Object.keys(r).sort(), ['createdAt', 'id', 'row', 'status']);
+      assert.deepEqual(Object.keys(r).sort(), ['createdAt', 'id', 'returnToken', 'row', 'status']);
     }
   });
 

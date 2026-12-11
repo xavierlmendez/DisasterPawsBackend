@@ -68,7 +68,7 @@ match exists, so its presence says nothing about a match. The answer is sent to
   with an introduction exists for the report, and that found report is still open with no
   reunion, the found report is closed as `REUNITED` too and linked (`how` is `THROUGH_MATCH`).
   Otherwise no found report is touched and `how` is `ANOTHER_WAY`. Either way it counts.
-- "My pet has died" closes it as `DECEASED`. "I've stopped looking" closes it as
+- "My pet has passed" closes it as `DECEASED`. "I've stopped looking" closes it as
   `WITHDRAWN_BY_OWNER`. Neither makes a reunion.
 - Every answer withdraws the report's `PENDING` and `NEEDS_INFO` match suggestions, so nothing
   in the queue invites a coordinator to contact that owner. A withdrawn suggestion cannot be
@@ -98,6 +98,47 @@ Known gaps, not solved yet:
   does not say how each pet got home: someone who read a split just before and just after
   closing her own report could tell whether a match had been approved. The split is kept in
   `Reunion.how` and can be shown to coordinators once there is sign-in.
+
+## Return links
+
+Added on day 8; the decision is [ADR 0004](adr/0004-a-return-link-is-the-key.md). Owners and
+holders have no account, so each report has a return link, `/report/lost/<token>` or
+`/report/found/<token>`, given to the person who filed it. Until the notifier exists it is the only
+way back to a report, and the only place a message could reach either side.
+
+- **One maker.** `newReturnToken()` in `src/reports/return-token.ts` draws 24 bytes from the
+  secure random generator and writes them as 32 base64url characters. The lost route, the found
+  route and the shelter's batch all call it; the column has no default, and a check constraint
+  refuses any other shape.
+- **What a link opens.** `GET /lost-reports/by-token/:token` and
+  `GET /found-reports/by-token/:token` return the report as it was filed and its status, and
+  `POST /lost-reports/by-token/:token/close` lets an owner close hers. Never contact details, a
+  suggestion, the other side's report or `how` (rules 1 and 2).
+- **One answer for a link that opens nothing.** Every by-token route first runs
+  `guardByTokenRoute`: it marks the answer `Cache-Control: no-store` and refuses a token of the
+  wrong shape with `404 { "error": "not_found" }` before the body is read or the database is asked.
+  An unknown token and a token of the other kind get the same answer from the route. A by-token
+  path the router cannot match (no token, a token too long, an extra segment) gets it from the
+  app's not-found handler. The web app shows one page for every such link.
+- **No token in a log.** The API's request log writes the method and the path with any token cut
+  out (`/found-reports/by-token/[redacted]`), and never a body. Fastify's own not-found message is
+  not used on by-token paths, because it would write the path. The web app's dev server does not
+  log the two link pages (`logging.incomingRequests.ignore` in `next.config.ts`).
+- **Pages.** The two link pages send `Referrer-Policy: no-referrer` and
+  `X-Robots-Tag: noindex, nofollow` (`headers()` in `next.config.ts`) and the matching
+  `<meta name="referrer">` and `<meta name="robots">` tags. Each says the link is the only way back
+  and cannot be sent again yet. A finder lands on the found page after filing, as an owner lands
+  on hers. A shelter's batch page lists every animal's link and copies them all as plain text.
+
+Known gaps, written down in the ADR: a lost link cannot be sent again yet; a forwarded or
+screenshotted link gives the same access; the production web server's access log and the browser
+history still hold the address; links do not expire.
+
+A closed found report says the animal is back with its owner. Today only `REUNITED` can close a
+found report, and only through an approved match (day 7), so a holder who opens a closed report
+can infer that a match was approved. The day 8 plan chose to show it and to thank the holder. It
+is noted here because it is the one thing a holder's page says about the other side, and with the
+day 7 gap above (a pet that came home another way) it can even be wrong.
 
 ## Not decided yet
 

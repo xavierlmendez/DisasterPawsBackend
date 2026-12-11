@@ -50,8 +50,8 @@ curl -X POST localhost:4000/lost-reports -H 'content-type: application/json' -d 
 }'
 ```
 
-File a found report (`201 { id, status, createdAt }`; there is no return token). `holderKind` is
-`FINDER` or `SHELTER`; a shelter must also send `shelterName`:
+File a found report (`201 { id, returnToken, status, createdAt }`). `holderKind` is `FINDER` or
+`SHELTER`; a shelter must also send `shelterName`:
 
 ```sh
 curl -X POST localhost:4000/found-reports -H 'content-type: application/json' -d '{
@@ -64,7 +64,7 @@ curl -X POST localhost:4000/found-reports -H 'content-type: application/json' -d
 }'
 ```
 
-A shelter lists several animals at once (`201 { reports: [{ row, id, status, createdAt }] }`,
+A shelter lists several animals at once (`201 { reports: [{ row, id, returnToken, status, createdAt }] }`,
 one entry per row in the order sent, `row` counted from 0). The disaster, `shelterName` and
 `contact` are given once for the whole batch; each row has `kind`, `description`, `foundPlace`,
 `foundAt` and optionally `foundLat`/`foundLng`. Every row becomes an ordinary found report with
@@ -158,7 +158,8 @@ The audit entries name the decision and its outcome only, never the note or repo
 ### Closing a lost report
 
 The owner closes her report from her return link by answering "What happened?". `outcome` is
-`HOME` (my pet is home), `DIED` (my pet has died) or `STOPPED_LOOKING` (I've stopped looking):
+`HOME` (my pet is home), `DIED` (my pet has passed) or `STOPPED_LOOKING` (I've stopped looking).
+The value stays `DIED` and the stored reason stays `DECEASED`; the page says "My pet has passed":
 
 ```sh
 curl -X POST localhost:4000/lost-reports/by-token/<returnToken>/close \
@@ -171,7 +172,8 @@ Answers `200 { status: "CLOSED", closedReason, closedAt, reunion }`, where `clos
 never says how the pet got home or names a found report. Sending the same outcome again gives
 the same `200` and writes nothing. A different outcome on a closed report is
 `409 { error: "already_closed", closedReason, closedAt }`. A missing or unknown outcome is
-`400 { error: "invalid_close", issues }`; an unknown token is `404 { error: "not_found" }`.
+`400 { error: "invalid_close", issues }`; a link that opens nothing is `404 { error: "not_found" }`
+(see [Return links](#return-links)).
 `GET /lost-reports/by-token/<returnToken>` also returns `closedReason` and `closedAt` (both
 `null` while the report is open).
 
@@ -235,6 +237,50 @@ curl -X POST localhost:4000/lost-reports/by-token/<returnToken>/close \
   -H 'content-type: application/json' -d '{ "outcome": "HOME" }'
 curl localhost:4000/disasters/<id>/reunions/count
 ```
+
+### Return links
+
+Every lost and found report has a return token: 32 base64url characters from `newReturnToken()`
+(`src/reports/return-token.ts`). It comes back once, when the report is filed, and is the key to
+the report's page. Treat it like a password: do not paste a real one into a doc, a commit, a test
+fixture, an issue or a screen recording. The examples below write `<returnToken>`.
+
+Read a found report as its holder filed it, and its status:
+
+```sh
+curl localhost:4000/found-reports/by-token/<returnToken>
+```
+
+Answers `200 { id, createdAt, status, kind, description, foundAt, foundPlace, holderKind,
+shelterName, closedReason, closedAt, disaster: { id, name, region } }`. `closedReason` and
+`closedAt` are `null` while it is open; today only `REUNITED` closes a found report. No contact
+details, no suggestion, no lost report, no `how`.
+
+On all three by-token routes (`GET /lost-reports/by-token/:token`,
+`GET /found-reports/by-token/:token`, `POST /lost-reports/by-token/:token/close`), a link that opens
+nothing is answered `404 {"error":"not_found"}`, byte for byte the same whether the token is
+unknown, malformed (not 32 base64url characters; refused before the database is asked), or a
+token of the other kind of report. Every answer on these routes carries `Cache-Control: no-store`.
+The request log writes these paths as `/…/by-token/[redacted]`.
+
+On the web app the pages are `/report/lost/<returnToken>` and `/report/found/<returnToken>`. A
+finder lands on the found page after filing. A shelter's batch page lists each animal's link and
+has "Copy all links", which copies one line per animal: its description, a tab, its link.
+
+### Day 8 story
+
+Build the demo state on a fresh database (after `npm run db:seed`), with the API running:
+
+1. File Maya's lost report for Biscuit and Derik's found report, as in the day 7 story above,
+   and keep both `returnToken`s. Leave both open.
+2. Load Rosa's sixty animals from `prisma/demo/shelter-intake-sixty.json` (above). Each row comes
+   back with its own `returnToken`.
+3. File a lost report for the black Labrador from Cypress Court (row 2 of the demo file), with a
+   description and place that share its words. Find the suggestion between the two in the queue,
+   approve it as Abby, and close the lost report with `HOME`. The Labrador's found report is now
+   closed as `REUNITED`; its page says the animal is back with its owner.
+
+Write the links down only in a file outside the repository, never in a tracked file.
 
 ### The matcher
 

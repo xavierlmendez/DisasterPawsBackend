@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { suggestAfterFiling } from '../matcher/run.js';
+import { guardByTokenRoute, newReturnToken, sendLinkNotFound } from '../reports/return-token.js';
 import { FIVE_MINUTES_MS, contactSchema, coordinate, optionalText, toIssues } from './report-fields.js';
 
 const NO_SHELTER_NAME = 'Give the name of the shelter.';
@@ -106,7 +107,6 @@ export async function foundReportRoutes(app: FastifyInstance, { prisma }: { pris
 
     // A nested create writes the contact details and the report in one transaction.
     // Only report fields are selected back, so contact details never reach the response.
-    // There is no return token for found reports.
     const created = await prisma.foundReport.create({
       data: {
         ...report,
@@ -115,9 +115,10 @@ export async function foundReportRoutes(app: FastifyInstance, { prisma }: { pris
         holderKind,
         // A shelter name only means something when a shelter has the animal.
         shelterName: holderKind === 'SHELTER' ? shelterName : null,
+        returnToken: newReturnToken(),
         contact: { create: contact }
       },
-      select: { id: true, status: true, createdAt: true }
+      select: { id: true, returnToken: true, status: true, createdAt: true }
     });
     // The response is the same whether or not a match was suggested.
     await suggestAfterFiling(prisma, req.log, 'found', created.id);
@@ -150,9 +151,10 @@ export async function foundReportRoutes(app: FastifyInstance, { prisma }: { pris
             foundAt: new Date(foundAt),
             holderKind: 'SHELTER',
             shelterName,
+            returnToken: newReturnToken(),
             contact: { create: contact }
           },
-          select: { id: true, status: true, createdAt: true }
+          select: { id: true, returnToken: true, status: true, createdAt: true }
         })
       )
     );
@@ -163,5 +165,30 @@ export async function foundReportRoutes(app: FastifyInstance, { prisma }: { pris
       await suggestAfterFiling(prisma, req.log, 'found', report.id);
     }
     return reply.code(201).send({ reports: created.map((report, row) => ({ row, ...report })) });
+  });
+
+  // The holder comes back to the report by its link. The report as the holder filed it and its
+  // status only: never contact details (not even the holder's own), a suggestion, a lost report,
+  // an owner or how a reunion came about (architecture rules 1 and 2).
+  app.get<{ Params: { token: string } }>('/found-reports/by-token/:token', { onRequest: guardByTokenRoute }, async (req, reply) => {
+    const report = await prisma.foundReport.findUnique({
+      where: { returnToken: req.params.token },
+      select: {
+        id: true,
+        createdAt: true,
+        status: true,
+        kind: true,
+        description: true,
+        foundAt: true,
+        foundPlace: true,
+        holderKind: true,
+        shelterName: true,
+        closedReason: true,
+        closedAt: true,
+        disaster: { select: { id: true, name: true, region: true } }
+      }
+    });
+    if (!report) return sendLinkNotFound(reply);
+    return report;
   });
 }

@@ -5,7 +5,8 @@ The tables DisasterPaws stores, and why each one exists. The schema itself is
 [CONTEXT.md](../CONTEXT.md); the flows these tables serve are in [user-flows.md](user-flows.md).
 
 Status: drafted on day 2 and in use since day 3. The migrations are in `prisma/migrations/`; the
-latest is day 7's, which adds why and when a report was closed.
+latest is day 8's, which gives found reports a return token and makes one rule for the tokens of
+both kinds of report.
 
 ```mermaid
 erDiagram
@@ -55,6 +56,9 @@ One table became nine.
 - **One reunion per report.** `Reunion` is unique on each side.
 - **A closed report says why.** A report is `OPEN` exactly when `closedReason` and `closedAt`
   are both empty. A check constraint on `LostReport` and on `FoundReport` refuses anything else.
+- **A return token has one shape.** `returnToken` on `LostReport` and on `FoundReport` is
+  required, unique and has no default; a check constraint on each table refuses anything but 32
+  base64url characters.
 - **A reunion's found report and its `how` agree.** `how` is `THROUGH_MATCH` exactly when
   `foundReportId` is set. A check constraint on `Reunion` refuses anything else.
 
@@ -73,7 +77,7 @@ An owner closes her lost report from her return link by answering "What happened
 | Reason | Set by |
 |---|---|
 | `REUNITED` | The owner says her pet is home. Also set on the found report linked to the reunion |
-| `DECEASED` | The owner says her pet has died |
+| `DECEASED` | The owner says her pet has passed |
 | `WITHDRAWN_BY_OWNER` | The owner has stopped looking |
 | `EXPIRED` | Not used yet (day 54) |
 | `DELETED` | Not used yet (day 53) |
@@ -86,6 +90,25 @@ Two cases where the link is not what happened are written down in
 [architecture.md](architecture.md#closing-a-lost-report).
 - **The audit trail only grows.** `AuditEntry` rows are added, never changed. The application
   has no update or delete for it.
+
+## Return links (day 8)
+
+Owners and holders come back to their report by its return link. Why, and what is knowingly not
+solved, is in [ADR 0004](adr/0004-a-return-link-is-the-key.md).
+
+| Table | Change | Why |
+|---|---|---|
+| `FoundReport` | `returnToken`, required and unique | Derik and Rosa need a way back to their reports without an account, and later a page where a message can reach them |
+| `LostReport` | `returnToken` loses its `cuid()` fallback | A cuid is unique, not secret. One rule now for both reports: 24 random bytes from `newReturnToken()` |
+| Both | A check constraint on the token's shape | A token can only be the generator's 32 base64url characters |
+
+The migration gave every existing found report a token from the database's own secure random
+source (two `gen_random_uuid()` values, keeping only their random digits; `pgcrypto` is not
+needed), never from the row's id, and replaced any lost-report token that was not 32 base64url
+characters the same way. The application makes every new token in `newReturnToken()`.
+
+The token is never returned by the by-token routes, never logged and never written into a
+fixture: tests make theirs at run time.
 
 ## Not in the model yet
 

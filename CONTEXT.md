@@ -42,6 +42,13 @@ _Avoid_: Incident, sighting, intake
 **Holder**:
 Whoever currently has the animal in a found report: the finder or a shelter.
 
+**Return link**:
+The private address of one report, given to the person who filed it: an owner for a lost report,
+a holder for a found report. Whoever has it can open the report, so it works like a key. It is the
+only way back to a report without an account, and it cannot be sent again yet. In code the secret
+part is the return token.
+_Avoid_: Token or URL in anything a person reads (say "link"), magic link, password
+
 ### Matching
 
 **Match suggestion**:
