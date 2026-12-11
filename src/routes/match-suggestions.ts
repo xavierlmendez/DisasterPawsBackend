@@ -5,14 +5,15 @@
 // machine before coordinator sign-in exists.
 //
 // The coordinator's queue: match suggestions (PENDING by default, highest score first, then
-// oldest first), one suggestion with its decisions and audit trail, and the endpoint that
-// records a decision. Contact details are never selected (architecture rule 2), and a
+// oldest first), one suggestion with its decisions, info requests and audit trail, the endpoint
+// that records a decision, and the set questions an ask can use. Contact details are never selected (architecture rule 2), and a
 // suggestion without reasons is not shown (rule 4).
 import type { FastifyInstance } from 'fastify';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { optionalText, toIssues } from './report-fields.js';
 import { decide } from '../decisions/decide.js';
+import { INFO_QUESTION_KEYS, REPORT_SIDES, SET_QUESTIONS } from '../info-requests/questions.js';
 
 const STATUS_FILTERS = ['PENDING', 'NEEDS_INFO', 'APPROVED', 'REJECTED', 'all'] as const;
 
@@ -25,14 +26,19 @@ const queueQuery = z.object({
 
 const NO_NAME = 'Put your name on the decision.';
 
-// A rejection or a request for more information must say why. `when` makes the check run even
-// if other fields have problems, so the coordinator sees every problem at once.
-function outcomeIs(outcome: 'REJECTED' | 'NEEDS_INFO') {
+// A rejection must say why; an ask for more information must say who to ask and what. `when`
+// makes each check run even if other fields have problems, so the coordinator sees every problem
+// at once.
+function outcomeIs(...outcomes: ('APPROVED' | 'REJECTED' | 'NEEDS_INFO')[]) {
   return (payload: { value: unknown }) => {
     const v = payload.value as { outcome?: unknown } | null | undefined;
-    return typeof v === 'object' && v !== null && v.outcome === outcome;
+    return typeof v === 'object' && v !== null && outcomes.includes(v.outcome as never);
   };
 }
+
+const NO_SIDE = 'Choose who to ask: the owner or the holder.';
+const NO_QUESTION = 'Choose what to ask.';
+const ONLY_FOR_ASK = 'Only a request for more information names who to ask and what.';
 
 const decisionBody = z
   .object(
@@ -45,7 +51,11 @@ const decisionBody = z
         .trim()
         .min(1, { error: NO_NAME })
         .max(120, { error: 'Keep your name under 120 characters.' }),
-      note: optionalText(1000, 'Keep the note under 1000 characters.')
+      note: optionalText(1000, 'Keep the note under 1000 characters.'),
+      // NEEDS_INFO only. The question is a key from src/info-requests/questions.ts: the person
+      // asked reads its fixed sentence, never the coordinator's own words.
+      askSide: z.enum(REPORT_SIDES, { error: NO_SIDE }).optional(),
+      question: z.enum(INFO_QUESTION_KEYS, { error: 'Choose one of the set questions.' }).optional()
     },
     { error: 'The decision could not be read. Try sending it again.' }
   )
@@ -54,10 +64,20 @@ const decisionBody = z
     error: 'Say why you are rejecting this match.',
     when: outcomeIs('REJECTED')
   })
-  .refine((d) => d.outcome !== 'NEEDS_INFO' || d.note !== undefined, {
-    path: ['note'],
-    error: 'Say what information you need.',
+  .refine((d) => d.outcome !== 'NEEDS_INFO' || d.askSide !== undefined, {
+    path: ['askSide'],
+    error: NO_SIDE,
     when: outcomeIs('NEEDS_INFO')
+  })
+  .refine((d) => d.outcome !== 'NEEDS_INFO' || d.question !== undefined, {
+    path: ['question'],
+    error: NO_QUESTION,
+    when: outcomeIs('NEEDS_INFO')
+  })
+  .refine((d) => d.outcome === 'NEEDS_INFO' || (d.askSide === undefined && d.question === undefined), {
+    path: ['askSide'],
+    error: ONLY_FOR_ASK,
+    when: outcomeIs('APPROVED', 'REJECTED')
   });
 
 const decisionFields = {
@@ -95,6 +115,12 @@ const suggestionFields = {
     }
   },
   decisions: { select: decisionFields, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 },
+  // The coordinator reads the answers here. The question is the key; the sentence each side read
+  // is in GET /info-request-questions.
+  infoRequests: {
+    select: { id: true, createdAt: true, side: true, question: true, answer: true, answeredAt: true },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
+  },
   introduction: { select: { id: true, createdAt: true, ownerNotifiedAt: true, holderNotifiedAt: true } }
 } satisfies Prisma.MatchSuggestionSelect;
 
@@ -107,6 +133,9 @@ function shape({ lostReport: { disaster, ...lostReport }, foundReport, decisions
 }
 
 export async function matchSuggestionRoutes(app: FastifyInstance, { prisma }: { prisma: PrismaClient }) {
+  // The set questions, so the coordinator's panel shows exactly what the person will read.
+  app.get('/info-request-questions', async () => ({ questions: SET_QUESTIONS }));
+
   app.get('/match-suggestions', async (req, reply) => {
     const parsed = queueQuery.safeParse(req.query ?? {});
     if (!parsed.success) {
@@ -171,7 +200,8 @@ export async function matchSuggestionRoutes(app: FastifyInstance, { prisma }: { 
     if (result.kind === 'already_decided') {
       return reply.code(409).send({ error: 'already_decided', status: result.status });
     }
-    const { decision, suggestion, introduction } = result;
-    return reply.code(201).send({ decision, suggestion, introduction });
+    if (result.kind === 'request_open') return reply.code(409).send({ error: 'request_open' });
+    const { decision, suggestion, introduction, infoRequest } = result;
+    return reply.code(201).send({ decision, suggestion, introduction, infoRequest });
   });
 }

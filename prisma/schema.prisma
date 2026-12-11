@@ -58,6 +58,22 @@ enum ReunionHow {
   ANOTHER_WAY
 }
 
+/// Which side of a match suggestion an info request goes to: the owner of the lost report or the
+/// holder of the found report.
+enum ReportSide {
+  OWNER
+  HOLDER
+}
+
+/// The set questions a coordinator can ask. The sentence each side reads is fixed in
+/// src/info-requests/questions.ts and speaks only of that person's own report (rule 1).
+enum InfoQuestion {
+  MARKINGS
+  COLLAR
+  DESCRIPTION
+  WHEN_WHERE
+}
+
 /// A named emergency in an area. Every report belongs to exactly one.
 model Disaster {
   id           String        @id @default(cuid())
@@ -156,6 +172,7 @@ model MatchSuggestion {
   status        SuggestionStatus @default(PENDING)
   decisions     Decision[]
   introduction  Introduction?
+  infoRequests  InfoRequest[]
 
   @@unique([lostReportId, foundReportId])
   @@index([status, createdAt])
@@ -171,6 +188,7 @@ model Decision {
   coordinator  String
   note         String?
   introduction Introduction?
+  infoRequest  InfoRequest?
 }
 
 /// The message that puts an owner and a holder in touch. It cannot exist without the decision
@@ -184,6 +202,28 @@ model Introduction {
   decisionId       String          @unique
   ownerNotifiedAt  DateTime?
   holderNotifiedAt DateTime?
+}
+
+/// A coordinator's question to one side of a match suggestion, made by a NEEDS_INFO decision in
+/// the same transaction: decisionId is required and unique. It shows on that side's return-link
+/// page only, and the answer comes back to the queue. No report id is stored: the side and the
+/// suggestion give the report. A check constraint in the migration keeps answer and answeredAt set
+/// together, and a partial unique index allows one unanswered request per side per suggestion.
+model InfoRequest {
+  id           String          @id @default(cuid())
+  createdAt    DateTime        @default(now())
+  decision     Decision        @relation(fields: [decisionId], references: [id])
+  decisionId   String          @unique
+  suggestion   MatchSuggestion @relation(fields: [suggestionId], references: [id])
+  suggestionId String
+  side         ReportSide
+  question     InfoQuestion
+  /// Empty until answered. Never shown on a return-link page, not even to the person who wrote it
+  /// (rule 2: it could hold a phone number).
+  answer       String?
+  answeredAt   DateTime?
+
+  @@index([suggestionId, side])
 }
 
 /// An owner's confirmation that the pet is home. Closes the lost report. When exactly one

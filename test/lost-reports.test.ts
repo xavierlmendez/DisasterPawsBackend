@@ -147,9 +147,10 @@ describe('GET /lost-reports/by-token/:token', () => {
 
     const json = res.json();
     assert.deepEqual(Object.keys(json).sort(), [
-      'closedAt', 'closedReason', 'createdAt', 'description', 'disaster', 'id', 'kind', 'lastSeenAt',
-      'lastSeenPlace', 'status'
+      'closedAt', 'closedReason', 'createdAt', 'description', 'disaster', 'id', 'infoRequests', 'kind',
+      'lastSeenAt', 'lastSeenPlace', 'status'
     ]);
+    assert.deepEqual(json.infoRequests, []);
     assert.equal(json.closedReason, null);
     assert.equal(json.closedAt, null);
     assert.equal(json.id, created.id);

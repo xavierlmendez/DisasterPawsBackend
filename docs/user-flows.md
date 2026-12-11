@@ -63,6 +63,22 @@ page that says nothing is here, asks them to check the link, and offers to file 
 4. On approval only, an introduction goes to Maya and to the holder. Each side chooses whether
    to share contact details; nothing is exchanged automatically.
 
+### Asking for more
+
+1. Abby cannot tell yet. She chooses "Ask for more", picks who to ask (the owner, or the finder or
+   shelter) and one set question; each choice shows the exact words that person will read. She can
+   add a note that only coordinators see.
+2. The next time that person opens their report's link, the question is above their report: "A
+   coordinator has a question about your report". The page says a question does not mean the
+   animal (or an owner) has been found, and asks them not to put a phone number, an email or an
+   address in the answer. The other side's page shows nothing.
+3. They type an answer and press "Send answer". The page says it was sent, and when, and never
+   shows the text again. A second answer is refused.
+4. Abby sees the answer on the suggestion in the queue, marked as new, and approves, rejects or
+   asks again.
+
+Done when: an ask-for-more decision is recorded and its question reaches one side only.
+
 Done when: a decision is recorded in the audit trail, and an introduction was sent if and only
 if the decision was "approved".
 

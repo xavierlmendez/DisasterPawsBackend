@@ -273,9 +273,10 @@ describe('matching', () => {
     assert.equal(suggestions.length, 1);
     const [s] = suggestions;
     assert.deepEqual(Object.keys(s).sort(), [
-      'createdAt', 'disaster', 'foundReport', 'id', 'introduction', 'latestDecision', 'lostReport',
+      'createdAt', 'disaster', 'foundReport', 'id', 'infoRequests', 'introduction', 'latestDecision', 'lostReport',
       'reasons', 'score', 'status'
     ]);
+    assert.deepEqual(s.infoRequests, []);
     assert.equal(s.status, 'PENDING');
     assert.ok(s.reasons.length > 0);
     assert.deepEqual(Object.keys(s.disaster).sort(), ['id', 'name', 'region']);

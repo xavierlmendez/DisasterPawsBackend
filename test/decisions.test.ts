@@ -129,6 +129,7 @@ after(async () => {
     where: { subjectType: 'MatchSuggestion', subjectId: { in: suggestionIds } }
   });
   await prisma.introduction.deleteMany({ where: { suggestionId: { in: suggestionIds } } });
+  await prisma.infoRequest.deleteMany({ where: { suggestionId: { in: suggestionIds } } });
   await prisma.decision.deleteMany({ where: { suggestionId: { in: suggestionIds } } });
   await prisma.matchSuggestion.deleteMany({ where: { id: { in: suggestionIds } } });
   const lost = await prisma.lostReport.findMany({ where: inMine, select: { contactId: true } });
@@ -161,7 +162,8 @@ describe('POST /match-suggestions/:id/decisions', () => {
     assertNoContact(res.body);
 
     const json = res.json();
-    assert.deepEqual(Object.keys(json).sort(), ['decision', 'introduction', 'suggestion']);
+    assert.deepEqual(Object.keys(json).sort(), ['decision', 'infoRequest', 'introduction', 'suggestion']);
+    assert.equal(json.infoRequest, null);
     assert.deepEqual(Object.keys(json.decision).sort(), ['coordinator', 'createdAt', 'id', 'note', 'outcome']);
     assert.equal(json.decision.outcome, 'APPROVED');
     assert.equal(json.decision.coordinator, COORDINATOR);
@@ -217,6 +219,7 @@ describe('POST /match-suggestions/:id/decisions', () => {
     assert.equal(res.statusCode, 201, res.body);
     const json = res.json();
     assert.equal(json.introduction, null);
+    assert.equal(json.infoRequest, null);
     assert.deepEqual(json.suggestion, { id: rejectedId, status: 'REJECTED' });
 
     const s = await prisma.matchSuggestion.findUniqueOrThrow({ where: { id: rejectedId } });
@@ -232,19 +235,20 @@ describe('POST /match-suggestions/:id/decisions', () => {
   test('needs-info leaves the suggestion open, and a later approval creates the introduction', async () => {
     needsInfoThenApprovedId = await makeSuggestion();
 
-    const noNote = await postDecision(needsInfoThenApprovedId, { outcome: 'NEEDS_INFO', coordinator: COORDINATOR });
-    assert.equal(noNote.statusCode, 400);
-    assert.ok(
-      issueMessages(noNote.body).some((i) => i.path === 'note' && i.message === 'Say what information you need.'),
-      noNote.body
-    );
+    // Day 9 changed day 5's rule: an ask needs a side and a question; its note is optional.
+    const noSide = await postDecision(needsInfoThenApprovedId, { outcome: 'NEEDS_INFO', coordinator: COORDINATOR });
+    assert.equal(noSide.statusCode, 400);
+    assert.deepEqual(issueMessages(noSide.body).map((i) => i.path).sort(), ['askSide', 'question'], noSide.body);
+    assert.deepEqual(await rowCounts(needsInfoThenApprovedId), { decisions: 0, introductions: 0, audit: 0 });
 
     const ask = await postDecision(needsInfoThenApprovedId, {
       outcome: 'NEEDS_INFO',
       coordinator: COORDINATOR,
-      note: 'Ask the owner whether Pebble has a microchip.'
+      askSide: 'OWNER',
+      question: 'MARKINGS'
     });
     assert.equal(ask.statusCode, 201, ask.body);
+    assert.equal(ask.json().decision.note, null);
     assert.equal(ask.json().introduction, null);
     assert.equal(ask.json().suggestion.status, 'NEEDS_INFO');
     assert.equal(await prisma.introduction.count({ where: { suggestionId: needsInfoThenApprovedId } }), 0);
@@ -264,15 +268,18 @@ describe('POST /match-suggestions/:id/decisions', () => {
     assert.equal(intro.decisionId, decisions[1].id);
 
     const audit = await auditFor(needsInfoThenApprovedId);
-    assert.deepEqual(audit.map((a) => a.action), ['decision.recorded', 'decision.recorded', 'introduction.created']);
-    assert.deepEqual(audit.map((a) => a.actor), [COORDINATOR, 'Jordan', 'Jordan']);
+    assert.deepEqual(audit.map((a) => a.action), [
+      'decision.recorded', 'info_request.created', 'decision.recorded', 'introduction.created'
+    ]);
+    assert.deepEqual(audit.map((a) => a.actor), [COORDINATOR, COORDINATOR, 'Jordan', 'Jordan']);
   });
 
   test('deciding again after APPROVED or REJECTED is 409 and writes nothing', async () => {
     for (const [id, status] of [[approvedId, 'APPROVED'], [rejectedId, 'REJECTED']] as const) {
       for (const outcome of ['APPROVED', 'REJECTED', 'NEEDS_INFO']) {
         const before = await rowCounts(id);
-        const res = await postDecision(id, { outcome, coordinator: 'Jordan', note: 'Second opinion.' });
+        const ask = outcome === 'NEEDS_INFO' ? { askSide: 'HOLDER', question: 'COLLAR' } : {};
+        const res = await postDecision(id, { outcome, coordinator: 'Jordan', note: 'Second opinion.', ...ask });
         assert.equal(res.statusCode, 409, res.body);
         assert.deepEqual(res.json(), { error: 'already_decided', status });
         assert.deepEqual(await rowCounts(id), before);
@@ -452,10 +459,10 @@ describe('reading decided suggestions', () => {
     assert.equal(s.introduction.ownerNotifiedAt, null);
     assert.deepEqual(
       s.audit.map((a: { action: string }) => a.action),
-      ['decision.recorded', 'decision.recorded', 'introduction.created']
+      ['decision.recorded', 'info_request.created', 'decision.recorded', 'introduction.created']
     );
     assert.deepEqual(Object.keys(s.audit[0]).sort(), ['action', 'actor', 'at', 'detail', 'id']);
-    assert.deepEqual(s.audit[2].detail, { introductionId: s.introduction.id, decisionId: s.decisions[1].id });
+    assert.deepEqual(s.audit[3].detail, { introductionId: s.introduction.id, decisionId: s.decisions[1].id });
   });
 
   test('GET /match-suggestions/:id for an unknown id is 404', async () => {

@@ -60,6 +60,13 @@ _Avoid_: Match, hit, triage result
 A coordinator's ruling on a match suggestion: approved, rejected, or more information needed.
 _Avoid_: Review, approval, triage
 
+**Info request**:
+A coordinator's question to one side of a match suggestion, the owner or the holder, made when the
+decision is "more information needed". It is one of a few set questions about that person's own
+report, shown on their report's page only; the other side is told nothing. The answer goes back to
+the coordinator and is never shown on the page again. Asking is not an introduction.
+_Avoid_: Message, notification, request for contact
+
 **Introduction**:
 The message that puts an owner and a holder in touch after a match suggestion is approved. The
 first moment either side learns anything about the other.

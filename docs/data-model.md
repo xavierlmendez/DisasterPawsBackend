@@ -5,8 +5,7 @@ The tables DisasterPaws stores, and why each one exists. The schema itself is
 [CONTEXT.md](../CONTEXT.md); the flows these tables serve are in [user-flows.md](user-flows.md).
 
 Status: drafted on day 2 and in use since day 3. The migrations are in `prisma/migrations/`; the
-latest is day 8's, which gives found reports a return token and makes one rule for the tokens of
-both kinds of report.
+latest is day 9's, which adds `InfoRequest`: a coordinator's question to one side of a suggestion.
 
 ```mermaid
 erDiagram
@@ -19,6 +18,8 @@ erDiagram
     MatchSuggestion ||--o{ Decision : "ruled on by"
     Decision ||--o| Introduction : "approves"
     MatchSuggestion ||--o| Introduction : "leads to"
+    Decision ||--o| InfoRequest : "asks"
+    MatchSuggestion ||--o{ InfoRequest : "asks one side"
     LostReport ||--o| Reunion : "ends in"
     FoundReport |o--o| Reunion : "may end in"
     Disaster ||--o{ Reunion : counts
@@ -59,6 +60,13 @@ One table became nine.
 - **A return token has one shape.** `returnToken` on `LostReport` and on `FoundReport` is
   required, unique and has no default; a check constraint on each table refuses anything but 32
   base64url characters.
+- **No info request without a decision.** `InfoRequest.decisionId` is required and unique: a
+  question exists only because a coordinator recorded a "more information needed" decision, in the
+  same transaction.
+- **An answer has a time.** `answer` and `answeredAt` are both empty or both set; a check
+  constraint on `InfoRequest` refuses anything else.
+- **One open question per side.** A partial unique index allows one unanswered `InfoRequest` per
+  side per suggestion.
 - **A reunion's found report and its `how` agree.** `how` is `THROUGH_MATCH` exactly when
   `foundReportId` is set. A check constraint on `Reunion` refuses anything else.
 
@@ -109,6 +117,26 @@ characters the same way. The application makes every new token in `newReturnToke
 
 The token is never returned by the by-token routes, never logged and never written into a
 fixture: tests make theirs at run time.
+
+## Asking for more (day 9)
+
+A coordinator can ask one side of a suggestion for more. Why the questions are fixed and what the
+pages show is in [architecture.md](architecture.md#asking-for-more).
+
+| Table | Change | Why |
+|---|---|---|
+| `InfoRequest` | Added: `decisionId` (required, unique), `suggestionId`, `side`, `question`, `answer`, `answeredAt`, `createdAt` | Abby needs one more fact from Maya or from the holder, and the question must reach one side only |
+
+- `side` is a new enum `ReportSide`: `OWNER` (the lost report's owner) or `HOLDER` (the found
+  report's finder or shelter). No report id is stored: the side and the suggestion give the report.
+- `question` is a new enum `InfoQuestion`: `MARKINGS`, `COLLAR`, `DESCRIPTION`, `WHEN_WHERE`. The
+  sentence each side reads is in `src/info-requests/questions.ts`, not in the database.
+- `answer` is the person's own text, up to 1000 characters, empty until answered. It is shown to
+  coordinators only. Day 13 checks answers for contact details.
+- The decision's `note` stays where it was. It is now optional on an ask, and no owner or holder
+  ever reads it.
+
+Tables after this day: 10.
 
 ## Not in the model yet
 

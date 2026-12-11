@@ -3,6 +3,8 @@ import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { suggestAfterFiling } from '../matcher/run.js';
 import { CLOSE_OUTCOMES, closeLostReport } from '../reports/close-lost-report.js';
+import { infoRequestsForReport } from '../info-requests/info-requests.js';
+import { answerInfoRequestHandler } from './info-request-answer.js';
 import { guardByTokenRoute, newReturnToken, sendLinkNotFound } from '../reports/return-token.js';
 import { FIVE_MINUTES_MS, contactSchema, coordinate, toIssues } from './report-fields.js';
 
@@ -92,7 +94,8 @@ export async function lostReportRoutes(app: FastifyInstance, { prisma }: { prism
       }
     });
     if (!report) return sendLinkNotFound(reply);
-    return report;
+    // Only this side's questions on this report, in this side's wording. Never an answer.
+    return { ...report, infoRequests: await infoRequestsForReport(prisma, 'OWNER', report.id) };
   });
 
   // The owner closes her report: "What happened?" The answer is the same shape whether or not a
@@ -111,4 +114,12 @@ export async function lostReportRoutes(app: FastifyInstance, { prisma }: { prism
     }
     return reply.code(200).send(result.record);
   });
+
+  // The owner answers a coordinator's question from the report's page. The request must be this
+  // report's and asked of this side; anything else gets the one "opens nothing" answer.
+  app.post<{ Params: { token: string; id: string } }>(
+    '/lost-reports/by-token/:token/info-requests/:id/answer',
+    { onRequest: guardByTokenRoute },
+    answerInfoRequestHandler(prisma, 'OWNER')
+  );
 }
