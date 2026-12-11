@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from '../src/app.js';
 import { decide } from '../src/decisions/decide.js';
+import { newReturnToken } from '../src/reports/return-token.js';
 
 // These tests write to a real database. Refuse to run against anything but a test one.
 if (!process.env.DATABASE_URL?.match(/_test(\?|$)/)) {
@@ -43,6 +44,7 @@ async function makeSuggestion() {
       description: LOST_DESCRIPTION,
       lastSeenAt: new Date(Date.now() - 6 * HOUR_MS),
       lastSeenPlace: LOST_PLACE,
+      returnToken: newReturnToken(),
       contact: { create: { name: OWNER_NAME, phone: OWNER_PHONE, email: OWNER_EMAIL } }
     }
   });
@@ -54,6 +56,7 @@ async function makeSuggestion() {
       foundAt: new Date(Date.now() - 2 * HOUR_MS),
       foundPlace: FOUND_PLACE,
       holderKind: 'FINDER',
+      returnToken: newReturnToken(),
       contact: { create: { name: FINDER_NAME, phone: FINDER_PHONE, email: FINDER_EMAIL } }
     }
   });

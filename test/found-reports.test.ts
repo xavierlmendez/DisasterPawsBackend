@@ -125,7 +125,7 @@ describe('POST /found-reports', () => {
     assertNoContact(res.body);
 
     const json = res.json();
-    assert.deepEqual(Object.keys(json).sort(), ['createdAt', 'id', 'status']);
+    assert.deepEqual(Object.keys(json).sort(), ['createdAt', 'id', 'returnToken', 'status']);
     assert.equal(json.status, 'OPEN');
 
     const row = await prisma.foundReport.findUniqueOrThrow({
@@ -229,7 +229,7 @@ describe('matching', () => {
     assert.equal(foundRes.statusCode, 201, foundRes.body);
     foundId = foundRes.json().id;
     // Neither side is told whether a match was found.
-    assert.deepEqual(Object.keys(foundRes.json()).sort(), ['createdAt', 'id', 'status']);
+    assert.deepEqual(Object.keys(foundRes.json()).sort(), ['createdAt', 'id', 'returnToken', 'status']);
 
     const suggestions = await suggestionsIn(matchDisasterId);
     assert.equal(suggestions.length, 1);

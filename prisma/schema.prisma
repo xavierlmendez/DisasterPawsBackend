@@ -87,8 +87,10 @@ model LostReport {
   /// Set exactly when status is CLOSED (a check constraint in the migration enforces it).
   closedReason  CloseReason?
   closedAt      DateTime?
-  /// Lets the owner come back to the report without an account.
-  returnToken   String            @unique @default(cuid())
+  /// Lets the owner come back to the report without an account. Made only by newReturnToken()
+  /// (src/reports/return-token.ts): 24 random bytes, 32 base64url characters. No default, so
+  /// nothing can create a report without one. See docs/adr/0004-a-return-link-is-the-key.md.
+  returnToken   String            @unique
   contact       ContactDetails    @relation(fields: [contactId], references: [id])
   contactId     String            @unique
   suggestions   MatchSuggestion[]
@@ -116,6 +118,9 @@ model FoundReport {
   /// Set exactly when status is CLOSED (a check constraint in the migration enforces it).
   closedReason CloseReason?
   closedAt     DateTime?
+  /// Lets the holder come back to the report without an account. Made the same way as
+  /// LostReport.returnToken, by newReturnToken().
+  returnToken  String            @unique
   contact      ContactDetails    @relation(fields: [contactId], references: [id])
   contactId    String            @unique
   suggestions  MatchSuggestion[]

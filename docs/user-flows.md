@@ -24,7 +24,8 @@ flowchart LR
 2. She adds one photo, the kind of animal, a short description, and where and when it was last
    seen.
 3. She leaves one way to reach her. It is stored, never shown.
-4. She gets a link to her report. No account is needed to file or to come back to it.
+4. She gets a link to her report. No account is needed to file or to come back to it. The page
+   tells her it is the only way back and cannot be sent again yet, so she keeps it.
 
 Done when: a lost report exists and Maya has a link to it, in under two minutes on a weak
 connection.
@@ -35,10 +36,21 @@ connection.
 2. He adds a photo, the kind of animal, a description, where he found it, and whether he is
    keeping it or has taken it to a shelter.
 3. He leaves one way to reach him. It is stored, never shown.
+4. He lands on his report's own page, which has its link. He keeps the link: it is the only way
+   back, and it cannot be sent again yet.
 
-Rosa does the same for animals in her shelter's care, several at a time.
+Rosa does the same for animals in her shelter's care, several at a time. Each animal gets its own
+link; her page lists them all and copies them in one go, one line per animal with its
+description.
 
-Done when: a found report exists and names its holder.
+Done when: a found report exists, names its holder, and its holder has a link to it.
+
+### Coming back by the link
+
+Maya, Derik and Rosa open their reports by their links. A link opens its own report and its
+status, and nothing else: no contact details, not even their own, and nothing about a match. A
+link that opens nothing (mistyped, cut short, or a link to the other kind of report) shows one
+page that says nothing is here, asks them to check the link, and offers to file a new report.
 
 ## 3. A match is suggested, decided, and introduced
 
@@ -59,13 +71,13 @@ if the decision was "approved".
 1. Maya opens her report by its link and presses "Close this report". The button is always
    there and says nothing about a match.
 2. She is asked one question, "What happened?", with nothing chosen for her: my pet is home, my
-   pet has died, or I've stopped looking.
+   pet has passed, or I've stopped looking.
 3. Her report closes with that reason. Its open match suggestions are withdrawn, so nobody is
    asked to contact her.
 4. If her pet is home, a reunion is counted for that disaster, whether or not the app matched
    them. If a coordinator had approved exactly one match, that found report closes with hers
    and is linked to the reunion.
-5. If her pet has died or she has stopped looking, nothing is counted.
+5. If her pet has passed or she has stopped looking, nothing is counted.
 
 Done when: the lost report is closed with its reason; a pet that is home has one reunion; and
 where a match was approved, the found report is closed and linked to it.
