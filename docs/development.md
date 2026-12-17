@@ -34,6 +34,14 @@ run against a database whose name does not end in `_test`.
 
 To use a different test database, set `TEST_DATABASE_URL` before `npm test`.
 
+Every test file that writes to the database runs a check after every test
+(`test/helpers/invariant.ts`): no `PENDING` or `NEEDS_INFO` suggestion in that file's disasters
+points at a report that is not `OPEN`. It looks only at the file's own disasters because the files
+run at the same time. A new test file calls `checkAfterEveryTest(prisma, createdDisasterIds)` the
+same way. `test/pet-goes-home.test.ts` races a close against decisions (40 rounds) and against the
+matcher (20 rounds); run it alone with
+`DATABASE_URL=<test url> npx tsx --test test/pet-goes-home.test.ts`.
+
 ## Endpoints
 
 The examples use the invented seed disaster. Get its id from `curl localhost:4000/disasters`.
@@ -111,9 +119,12 @@ optional):
 curl 'localhost:4000/match-suggestions?disasterId=<id>'
 ```
 
-`?status=` picks other suggestions: `PENDING` (the default), `NEEDS_INFO`, `APPROVED`, `REJECTED`
-or `all`. Pending ones are best first; the others are most recently decided first. Each
-suggestion carries `latestDecision` and `introduction` (both `null` until there is one):
+`?status=` picks other suggestions: `PENDING` (the default), `NEEDS_INFO`, `APPROVED`, `REJECTED`,
+`WITHDRAWN` or `all`. Pending ones are best first; the others are most recently decided or
+withdrawn first. Each suggestion carries `latestDecision` and `introduction` (both `null` until
+there is one) and `withdrawal`: `null`, or for a withdrawn suggestion
+`{ at, closedReport, closedReason }`, where `closedReport` is `LOST` or `FOUND` (which of its
+reports closed) and `closedReason` is that report's reason:
 
 ```sh
 curl 'localhost:4000/match-suggestions?disasterId=<id>&status=APPROVED'
@@ -133,8 +144,10 @@ otherwise. `NEEDS_INFO` must also carry `askSide` (`OWNER` or `HOLDER`) and `que
 `201 { decision, suggestion, introduction, infoRequest }` (`infoRequest` is `{ id, side, question }`
 for an ask, `null` otherwise), `400 invalid_decision`, `404 unknown_suggestion`,
 `409 already_decided` with the current status when the suggestion is already approved, rejected or
-withdrawn, or `409 { error: "request_open" }` when the side asked has not answered its last
-question on this suggestion. A suggestion marked `NEEDS_INFO` can still be decided again.
+withdrawn, `409 { error: "request_open" }` when the side asked has not answered its last
+question on this suggestion, or `409 { error: "report_closed", report: "LOST" | "FOUND" }` when the
+suggestion is still open but one of its reports is closed (only rows written before day 10 can be;
+nothing is written). A suggestion marked `NEEDS_INFO` can still be decided again.
 
 ```sh
 curl -X POST localhost:4000/match-suggestions/<suggestionId>/decisions \
@@ -202,8 +215,10 @@ the same `200` and writes nothing. A different outcome on a closed report is
 
 Closing withdraws the report's pending and needs-information match suggestions, so they leave
 the queue. "My pet is home" makes a reunion. When exactly one approved introduction exists for
-the report, its found report is closed too and linked to the reunion; otherwise the reunion has
-no found report. See [architecture.md](architecture.md#closing-a-lost-report).
+the report, its found report is closed too and linked to the reunion, and the open suggestions
+pointing at that found report from other owners' lost reports are withdrawn as well; otherwise the
+reunion has no found report. See [architecture.md](architecture.md#closing-a-lost-report) and
+[A pet goes home](architecture.md#a-pet-goes-home).
 
 Count the pets home in one disaster (`200 { count }`, or `404 { error: "unknown_disaster" }`):
 
@@ -340,6 +355,22 @@ The shelter beagle's page now shows "Is the animal wearing a collar, a tag or a 
 it."; Maya's and Derik's pages show nothing about it. Keep the links in a file outside the
 repository.
 
+### Day 10 story
+
+Build the demo state on a fresh database (after `npm run db:seed`), with the API running:
+
+1. File Maya's lost report for Biscuit, as in the day 7 story. Keep its `returnToken`.
+2. File three found reports for brown and white beagles near Alder Street (as Derik's in the day 7
+   story, with small changes to the description). The matcher suggests each for Maya.
+3. File a second lost report for a beagle from the same street. The matcher suggests the found
+   reports for it too.
+4. Approve one of Maya's suggestions as Abby, then close Maya's report with `HOME`.
+
+The approved suggestion stays approved and its found report is closed. Maya's other suggestions,
+and the second owner's suggestion for the animal that went home, are listed by
+`curl 'localhost:4000/match-suggestions?status=WITHDRAWN'` with their `withdrawal`. The second
+owner's report stays open and her page shows nothing new.
+
 ### The matcher
 
 Filing a lost or found report runs the matcher. It compares the new report with the open reports
@@ -351,7 +382,9 @@ both reports have a map position, otherwise words both place texts share) and fo
 descriptions share. Same kind at a plausible time is never enough on its own: there must be a
 place or description signal and the score must reach the threshold. All the numbers are named
 constants at the top of `src/matcher/rules.ts`. The response to the person filing never says
-whether a match was found, and if the matcher fails the report is still saved.
+whether a match was found, and if the matcher fails the report is still saved. The suggestions
+are written in a transaction that locks the reports first and skips any that closed after they
+were read (see [A pet goes home](architecture.md#a-pet-goes-home)).
 
 ## Data
 

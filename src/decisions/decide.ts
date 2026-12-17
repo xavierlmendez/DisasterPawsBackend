@@ -4,6 +4,7 @@
 // contacts anyone: an Introduction row is a record that a person approved the match, and its
 // notified-at fields stay empty until a notifier exists (architecture rule 1, ADR 0001).
 import { Prisma, type DecisionOutcome, type InfoQuestion, type PrismaClient, type ReportSide, type SuggestionStatus } from '@prisma/client';
+import { lockReports, type ReportKind } from '../reports/close-report.js';
 
 export type DecideInput = {
   suggestionId: string;
@@ -27,7 +28,9 @@ export type DecideResult =
   | { kind: 'unknown_suggestion' }
   | { kind: 'already_decided'; status: SuggestionStatus }
   /** The side asked still has an unanswered request on this suggestion. Nothing was written. */
-  | { kind: 'request_open' };
+  | { kind: 'request_open' }
+  /** The suggestion is still open but one of its reports is closed. Nothing was written. */
+  | { kind: 'report_closed'; report: ReportKind };
 
 // Thrown inside the transaction to roll back the status move when the ask is refused.
 class RequestOpen extends Error {}
@@ -73,6 +76,32 @@ export async function decide(prisma: PrismaClient, input: DecideInput): Promise<
 async function decideInTransaction(prisma: PrismaClient, input: DecideInput, note: string | null): Promise<DecideResult> {
   const { suggestionId, outcome, coordinator } = input;
   return prisma.$transaction(async (tx: Prisma.TransactionClient): Promise<DecideResult> => {
+    const ids = await tx.matchSuggestion.findUnique({
+      where: { id: suggestionId },
+      select: { lostReportId: true, foundReportId: true }
+    });
+    if (!ids) return { kind: 'unknown_suggestion' };
+
+    // Both reports first, lost before found, FOR SHARE (lock order, src/reports/close-report.ts).
+    // A close holds its report FOR UPDATE until it has withdrawn the report's suggestions, so a
+    // decision that arrives during a close waits here and then reads the report as closed; a
+    // close that arrives during a decision waits for it. Nothing is approved, and no
+    // introduction made, on a report that is closed by the time this commits.
+    const reports = await lockReports(tx, { lost: [ids.lostReportId], found: [ids.foundReportId] }, 'SHARE');
+    const closedSide: ReportKind | null =
+      reports.lost.get(ids.lostReportId) !== 'OPEN'
+        ? 'LOST'
+        : reports.found.get(ids.foundReportId) !== 'OPEN'
+          ? 'FOUND'
+          : null;
+    if (closedSide) {
+      // Nothing is written. A suggestion already decided or withdrawn says so, as before; one
+      // still open on a closed report (only rows written before day 10 could be) is refused.
+      const current = await tx.matchSuggestion.findUniqueOrThrow({ where: { id: suggestionId }, select: { status: true } });
+      if (!OPEN_SUGGESTION_STATUSES.includes(current.status)) return { kind: 'already_decided', status: current.status };
+      return { kind: 'report_closed', report: closedSide };
+    }
+
     // The status moves only if it is still open. This is a single conditional UPDATE, so when
     // two coordinators decide at once, Postgres makes the second wait for the first one's row
     // lock, re-checks the WHERE against the committed row and updates nothing. That one loses.
@@ -82,17 +111,17 @@ async function decideInTransaction(prisma: PrismaClient, input: DecideInput, not
     });
     if (moved.count === 0) {
       // Nothing was written; say why.
-      const current = await tx.matchSuggestion.findUnique({
+      const current = await tx.matchSuggestion.findUniqueOrThrow({
         where: { id: suggestionId },
         select: { status: true }
       });
-      if (!current) return { kind: 'unknown_suggestion' };
       return { kind: 'already_decided', status: current.status };
     }
 
     // An ask goes to one side at a time, and that side can have only one unanswered request on
-    // this suggestion. The status move above holds the suggestion's row lock, so a second ask
-    // waits here until the first has committed, and then sees its request.
+    // this suggestion (suggestions before info requests). The status move above holds the
+    // suggestion's row lock, so a second ask waits here until the first has committed, and then
+    // sees its request.
     if (outcome === 'NEEDS_INFO') {
       const open = await tx.infoRequest.count({
         where: { suggestionId, side: input.askSide, answeredAt: null }

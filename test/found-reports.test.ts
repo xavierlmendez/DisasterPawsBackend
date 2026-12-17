@@ -2,6 +2,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from '../src/app.js';
+import { checkAfterEveryTest } from './helpers/invariant.js';
 import { suggestForFoundReport, suggestForLostReport } from '../src/matcher/run.js';
 
 // These tests write to a real database. Refuse to run against anything but a test one.
@@ -28,6 +29,8 @@ let formDisasterId = '';
 let matchDisasterId = '';
 let endedDisasterId = '';
 const createdDisasterIds: string[] = [];
+// Day 10's rule, checked after every test in this file: see test/helpers/invariant.ts.
+checkAfterEveryTest(prisma, createdDisasterIds);
 
 function validFound(overrides: Record<string, unknown> = {}) {
   return {
@@ -274,9 +277,10 @@ describe('matching', () => {
     const [s] = suggestions;
     assert.deepEqual(Object.keys(s).sort(), [
       'createdAt', 'disaster', 'foundReport', 'id', 'infoRequests', 'introduction', 'latestDecision', 'lostReport',
-      'reasons', 'score', 'status'
+      'reasons', 'score', 'status', 'withdrawal'
     ]);
     assert.deepEqual(s.infoRequests, []);
+    assert.equal(s.withdrawal, null);
     assert.equal(s.status, 'PENDING');
     assert.ok(s.reasons.length > 0);
     assert.deepEqual(Object.keys(s.disaster).sort(), ['id', 'name', 'region']);

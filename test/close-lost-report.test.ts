@@ -2,6 +2,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from '../src/app.js';
+import { checkAfterEveryTest } from './helpers/invariant.js';
 import { newReturnToken } from '../src/reports/return-token.js';
 import { decide } from '../src/decisions/decide.js';
 import { suggestForLostReport } from '../src/matcher/run.js';
@@ -34,6 +35,8 @@ const HOUR_MS = 60 * 60 * 1000;
 let disasterId = '';
 let otherDisasterId = '';
 const createdDisasterIds: string[] = [];
+// Day 10's rule, checked after every test in this file: see test/helpers/invariant.ts.
+checkAfterEveryTest(prisma, createdDisasterIds);
 
 // Written straight to the database, as in decisions.test.ts: the matcher has its own tests.
 async function makeLost(inDisaster = disasterId) {
@@ -255,7 +258,10 @@ describe('POST /lost-reports/by-token/:token/close', () => {
 
     const foundAudit = await auditFor('FoundReport', foundReportId);
     assert.deepEqual(foundAudit.map((a) => [a.actor, a.action]), [['owner', 'found_report.closed']]);
-    assert.deepEqual(foundAudit[0].detail, { closedReason: 'REUNITED', reunionId: reunion.id, lostReportId: lost.id });
+    // Day 10: the entry also counts the suggestions on the found report that the close withdrew.
+    assert.deepEqual(foundAudit[0].detail, {
+      closedReason: 'REUNITED', withdrawnSuggestions: 0, reunionId: reunion.id, lostReportId: lost.id
+    });
     const reunionAudit = await auditFor('Reunion', reunion.id);
     assert.deepEqual(reunionAudit[0].detail, { lostReportId: lost.id, foundReportId, how: 'THROUGH_MATCH' });
   });
@@ -470,7 +476,11 @@ describe('what a close does to match suggestions', () => {
       const last = a[a.length - 1];
       assert.equal(last.action, 'suggestion.withdrawn');
       assert.equal(last.actor, 'owner');
-      assert.deepEqual(last.detail, { lostReportId: lost.id, closedReason: 'WITHDRAWN_BY_OWNER' });
+      // Day 10 adds the found report's id and which report's close withdrew it.
+      const s = await prisma.matchSuggestion.findUniqueOrThrow({ where: { id } });
+      assert.deepEqual(last.detail, {
+        lostReportId: lost.id, foundReportId: s.foundReportId, closedReport: 'LOST', closedReason: 'WITHDRAWN_BY_OWNER'
+      });
     }
     assert.ok(!(await auditFor('MatchSuggestion', rejected)).some((a) => a.action === 'suggestion.withdrawn'));
   });

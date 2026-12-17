@@ -6,6 +6,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { Writable } from 'node:stream';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from '../src/app.js';
+import { checkAfterEveryTest } from './helpers/invariant.js';
 import { decide } from '../src/decisions/decide.js';
 import { isReturnTokenShape, newReturnToken, RETURN_TOKEN_PATTERN } from '../src/reports/return-token.js';
 
@@ -48,6 +49,8 @@ const NOT_FOUND_BODY = '{"error":"not_found"}';
 
 let disasterId = '';
 const createdDisasterIds: string[] = [];
+// Day 10's rule, checked after every test in this file: see test/helpers/invariant.ts.
+checkAfterEveryTest(prisma, createdDisasterIds);
 
 function postLost(overrides: Record<string, unknown> = {}) {
   return app.inject({

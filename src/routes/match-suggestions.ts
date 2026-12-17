@@ -5,7 +5,8 @@
 // machine before coordinator sign-in exists.
 //
 // The coordinator's queue: match suggestions (PENDING by default, highest score first, then
-// oldest first), one suggestion with its decisions, info requests and audit trail, the endpoint
+// oldest first), one suggestion with its decisions, info requests and audit trail (a withdrawn one
+// also says why it was withdrawn), the endpoint
 // that records a decision, and the set questions an ask can use. Contact details are never selected (architecture rule 2), and a
 // suggestion without reasons is not shown (rule 4).
 import type { FastifyInstance } from 'fastify';
@@ -15,12 +16,12 @@ import { optionalText, toIssues } from './report-fields.js';
 import { decide } from '../decisions/decide.js';
 import { INFO_QUESTION_KEYS, REPORT_SIDES, SET_QUESTIONS } from '../info-requests/questions.js';
 
-const STATUS_FILTERS = ['PENDING', 'NEEDS_INFO', 'APPROVED', 'REJECTED', 'all'] as const;
+const STATUS_FILTERS = ['PENDING', 'NEEDS_INFO', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'all'] as const;
 
 const queueQuery = z.object({
   disasterId: z.string({ error: 'Give one disaster id.' }).min(1, { error: 'Give one disaster id.' }).optional(),
   status: z
-    .enum(STATUS_FILTERS, { error: 'Choose a status: PENDING, NEEDS_INFO, APPROVED, REJECTED or all.' })
+    .enum(STATUS_FILTERS, { error: 'Choose a status: PENDING, NEEDS_INFO, APPROVED, REJECTED, WITHDRAWN or all.' })
     .default('PENDING')
 });
 
@@ -126,10 +127,46 @@ const suggestionFields = {
 
 type SuggestionRow = Prisma.MatchSuggestionGetPayload<{ select: typeof suggestionFields }>;
 
+/**
+ * Why a suggestion left the queue without a decision: when, which of its reports closed, and why
+ * that report closed. A coordinator is told this, a pet that has passed included; no owner or
+ * holder ever is.
+ */
+type Withdrawal = { at: Date; closedReport: 'LOST' | 'FOUND'; closedReason: string | null };
+
+/**
+ * The withdrawal of each withdrawn suggestion, read from its `suggestion.withdrawn` audit entry
+ * (there is no column for it). Day 7's entries have no `closedReport`: only a lost report's close
+ * withdrew anything then, so they read as LOST.
+ */
+async function withdrawalsFor(prisma: PrismaClient, rows: { id: string; status: string }[]) {
+  const ids = rows.filter((r) => r.status === 'WITHDRAWN').map((r) => r.id);
+  const found = new Map<string, Withdrawal>();
+  if (ids.length === 0) return found;
+  const entries = await prisma.auditEntry.findMany({
+    where: { subjectType: 'MatchSuggestion', action: 'suggestion.withdrawn', subjectId: { in: ids } },
+    orderBy: [{ at: 'asc' }, { id: 'asc' }],
+    select: { subjectId: true, at: true, detail: true }
+  });
+  for (const e of entries) {
+    if (found.has(e.subjectId)) continue; // A suggestion is withdrawn once; the first entry is it.
+    const d = (e.detail ?? {}) as { closedReport?: unknown; closedReason?: unknown };
+    found.set(e.subjectId, {
+      at: e.at,
+      closedReport: d.closedReport === 'FOUND' ? 'FOUND' : 'LOST',
+      closedReason: typeof d.closedReason === 'string' ? d.closedReason : null
+    });
+  }
+  return found;
+}
+
 // Both reports of a suggestion are in the same disaster; it is shown once, at the top. The
-// newest decision is the only one the list shows.
-function shape({ lostReport: { disaster, ...lostReport }, foundReport, decisions, ...s }: SuggestionRow) {
-  return { ...s, disaster, lostReport, foundReport, latestDecision: decisions[0] ?? null };
+// newest decision is the only one the list shows. `withdrawal` is null unless it was withdrawn.
+function shape(
+  { lostReport: { disaster, ...lostReport }, foundReport, decisions, ...s }: SuggestionRow,
+  withdrawal: Withdrawal | null
+) {
+  return { ...s, disaster, lostReport, foundReport, latestDecision: decisions[0] ?? null, withdrawal };
 }
 
 export async function matchSuggestionRoutes(app: FastifyInstance, { prisma }: { prisma: PrismaClient }) {
@@ -153,11 +190,13 @@ export async function matchSuggestionRoutes(app: FastifyInstance, { prisma }: { 
       select: suggestionFields
     });
 
-    const suggestions = rows.map(shape);
+    const withdrawals = await withdrawalsFor(prisma, rows);
+    const suggestions = rows.map((r) => shape(r, withdrawals.get(r.id) ?? null));
     // The pending queue keeps its order: best first. Every other view shows the most recently
-    // decided first; suggestions never decided (pending) come after, newest first.
+    // decided or withdrawn first; suggestions never decided (pending) come after, newest first.
     if (status !== 'PENDING') {
-      const decidedAt = (s: (typeof suggestions)[number]) => s.latestDecision?.createdAt.getTime() ?? -Infinity;
+      const decidedAt = (s: (typeof suggestions)[number]) =>
+        (s.withdrawal?.at ?? s.latestDecision?.createdAt)?.getTime() ?? -Infinity;
       suggestions.sort(
         (a, b) => decidedAt(b) - decidedAt(a) || b.createdAt.getTime() - a.createdAt.getTime()
       );
@@ -185,7 +224,8 @@ export async function matchSuggestionRoutes(app: FastifyInstance, { prisma }: { 
       orderBy: [{ at: 'asc' }, { id: 'asc' }],
       select: { id: true, at: true, actor: true, action: true, detail: true }
     });
-    return { suggestion: { ...shape(row), decisions, audit } };
+    const withdrawal = (await withdrawalsFor(prisma, [row])).get(row.id) ?? null;
+    return { suggestion: { ...shape(row, withdrawal), decisions, audit } };
   });
 
   app.post('/match-suggestions/:id/decisions', async (req, reply) => {
@@ -201,6 +241,9 @@ export async function matchSuggestionRoutes(app: FastifyInstance, { prisma }: { 
       return reply.code(409).send({ error: 'already_decided', status: result.status });
     }
     if (result.kind === 'request_open') return reply.code(409).send({ error: 'request_open' });
+    if (result.kind === 'report_closed') {
+      return reply.code(409).send({ error: 'report_closed', report: result.report });
+    }
     const { decision, suggestion, introduction, infoRequest } = result;
     return reply.code(201).send({ decision, suggestion, introduction, infoRequest });
   });

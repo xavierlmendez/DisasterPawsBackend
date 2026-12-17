@@ -2,6 +2,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from '../src/app.js';
+import { checkAfterEveryTest } from './helpers/invariant.js';
 import { decide } from '../src/decisions/decide.js';
 import { newReturnToken } from '../src/reports/return-token.js';
 
@@ -32,6 +33,8 @@ const HOUR_MS = 60 * 60 * 1000;
 
 let disasterId = '';
 const createdDisasterIds: string[] = [];
+// Day 10's rule, checked after every test in this file: see test/helpers/invariant.ts.
+checkAfterEveryTest(prisma, createdDisasterIds);
 const createdSuggestionIds: string[] = [];
 
 // One lost report, one found report and a PENDING suggestion between them, in this file's

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from '../src/app.js';
+import { checkAfterEveryTest } from './helpers/invariant.js';
 
 // These tests write to a real database. Refuse to run against anything but a test one.
 if (!process.env.DATABASE_URL?.match(/_test(\?|$)/)) {
@@ -23,6 +24,8 @@ const OWNER_EMAIL = 'owner.maya@example.com';
 const HOUR_MS = 60 * 60 * 1000;
 
 const createdDisasterIds: string[] = [];
+// Day 10's rule, checked after every test in this file: see test/helpers/invariant.ts.
+checkAfterEveryTest(prisma, createdDisasterIds);
 
 // Each test uses its own disaster, so counting the reports in it counts only what that test made.
 async function newDisaster(label: string) {

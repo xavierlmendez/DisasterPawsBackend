@@ -92,13 +92,17 @@ if the decision was "approved".
    asked to contact her.
 4. If her pet is home, a reunion is counted for that disaster, whether or not the app matched
    them. If a coordinator had approved exactly one match, that found report closes with hers
-   and is linked to the reunion.
-5. If her pet has passed or she has stopped looking, nothing is counted.
+   and is linked to the reunion, and the open suggestions for that animal from other owners'
+   reports are withdrawn too. Those owners' reports stay open and their pages show nothing new.
+5. Abby sees the withdrawn suggestions under "Withdrawn" in the queue, each with its reasons and
+   one line saying why, and nothing to press. A decision she was making on one of them is refused
+   and the queue reloads.
+6. If her pet has passed or she has stopped looking, nothing is counted.
 
 Done when: the lost report is closed with its reason; a pet that is home has one reunion; and
 where a match was approved, the found report is closed and linked to it.
 
-Withdrawing the open suggestions on the found report's side is a later step.
+Done when (day 10): no open suggestion points at a closed report.
 
 ## Open questions
 
