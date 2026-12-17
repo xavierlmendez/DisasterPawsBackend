@@ -67,6 +67,13 @@ report, shown on their report's page only; the other side is told nothing. The a
 the coordinator and is never shown on the page again. Asking is not an introduction.
 _Avoid_: Message, notification, request for contact
 
+**Withdrawn**:
+What happens to a match suggestion still waiting for a decision (pending, or waiting on more
+information) when either of its reports is closed: it leaves the queue and can never be decided.
+It keeps its reasons and says which report closed and why, for coordinators only. Only closing a
+report withdraws; approving another suggestion does not.
+_Avoid_: Cancelled, expired, auto-rejected
+
 **Introduction**:
 The message that puts an owner and a holder in touch after a match suggestion is approved. The
 first moment either side learns anything about the other.

@@ -96,8 +96,19 @@ and the audit trail and is never shown to the owner (architecture rule 1).
 
 Two cases where the link is not what happened are written down in
 [architecture.md](architecture.md#closing-a-lost-report).
+
 - **The audit trail only grows.** `AuditEntry` rows are added, never changed. The application
   has no update or delete for it.
+
+## A pet goes home (day 10)
+
+No change to the tables. `SuggestionStatus.WITHDRAWN`, in the schema since day 2, is set by
+`closeReport` (`src/reports/close-report.ts`) when either of a suggestion's reports closes while
+the suggestion is `PENDING` or `NEEDS_INFO`. Day 7 used it on the lost side; day 10 uses it on the
+found side too. Why a suggestion was withdrawn is not a column: it is read from its
+`suggestion.withdrawn` audit entry. The rule that no open suggestion points at a closed report has
+no constraint or trigger; the code's lock order holds it, see
+[architecture.md](architecture.md#a-pet-goes-home).
 
 ## Return links (day 8)
 

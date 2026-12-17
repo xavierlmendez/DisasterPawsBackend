@@ -1,13 +1,14 @@
 // An owner closes her lost report by its return link, written in one transaction: the lost
 // report's status and close reason, the reunion when her pet is home, the found report from an
-// approved match when there is exactly one, the withdrawal of the report's open match
-// suggestions, and the audit entries.
+// approved match when there is exactly one, the withdrawal of the open match suggestions on
+// every report it closes, and the audit entries. The closing and withdrawing is close-report.ts's
+// closeReport, called once for the lost report and once for a linked found report.
 //
 // Architecture rule 1: the owner must not learn from this, its timing aside, whether a match was
 // approved. The result for the owner is the same shape whether or not a found report was linked;
 // `how` and the found report stay inside this module and the audit trail.
 import type { CloseReason, Prisma, PrismaClient, ReunionHow } from '@prisma/client';
-import { OPEN_SUGGESTION_STATUSES } from '../decisions/decide.js';
+import { closeReport, lockOpenSuggestions, lockReports } from './close-report.js';
 
 /** What the owner answered to "What happened?". */
 export type CloseOutcome = 'HOME' | 'DIED' | 'STOPPED_LOOKING';
@@ -49,15 +50,10 @@ export async function closeLostReport(
     });
     if (!lost) return { kind: 'not_found' };
 
-    // The report closes only if it is still open. As in decide.ts, this is a single conditional
-    // UPDATE: when two requests arrive at once, the second waits for the first one's row lock,
-    // re-checks the WHERE against the committed row and updates nothing.
-    const closedAt = new Date();
-    const moved = await tx.lostReport.updateMany({
-      where: { id: lost.id, status: 'OPEN' },
-      data: { status: 'CLOSED', closedReason, closedAt }
-    });
-    if (moved.count === 0) {
+    // The lost report first (lock order, close-report.ts). When two requests arrive at once, the
+    // second waits here for the first one's lock, then reads the committed status.
+    const locked = await lockReports(tx, { lost: [lost.id] }, 'UPDATE');
+    if (locked.lost.get(lost.id) !== 'OPEN') {
       // Already closed. The same answer again changes nothing and gets the stored record back;
       // a different answer is refused.
       const current = await tx.lostReport.findUniqueOrThrow({
@@ -73,72 +69,46 @@ export async function closeLostReport(
       };
     }
 
-    // Nothing in the coordinator's queue may invite anyone to contact this owner now. Only
-    // suggestions still open are moved, and the rows actually moved are the ones audited, so a
-    // suggestion decided a moment earlier keeps its decision.
-    const withdrawn = await tx.matchSuggestion.updateManyAndReturn({
-      where: { lostReportId: lost.id, status: { in: OPEN_SUGGESTION_STATUSES } },
-      data: { status: 'WITHDRAWN' },
-      select: { id: true }
-    });
+    // Then the found report from an approved match, if there is one to link; then every open
+    // suggestion on either report, in one statement. Only after that is anything written, so this
+    // transaction never waits for a report while it holds a suggestion.
+    const linkedFoundReportId = input.outcome === 'HOME' ? await lockMatchedFoundReport(tx, lost.id) : null;
+    await lockOpenSuggestions(tx, { lostReportId: lost.id, foundReportId: linkedFoundReportId ?? undefined });
+
+    const closedAt = new Date();
+    const lostClosed = await closeReport(tx, { report: 'LOST', id: lost.id, closedReason, actor: ACTOR, closedAt });
+    if (!lostClosed.closed) throw new Error('The lost report was locked open and did not close.');
 
     let reunion: { id: string; confirmedAt: Date } | null = null;
-    let linkedFoundReportId: string | null = null;
     if (input.outcome === 'HOME') {
-      linkedFoundReportId = await closeMatchedFoundReport(tx, lost.id, closedAt);
       const how: ReunionHow = linkedFoundReportId ? 'THROUGH_MATCH' : 'ANOTHER_WAY';
       reunion = await tx.reunion.create({
         data: { lostReportId: lost.id, foundReportId: linkedFoundReportId, disasterId: lost.disasterId, how },
         select: { id: true, confirmedAt: true }
       });
-    }
-
-    // Ids, reasons and counts only: no report text, no contact details.
-    await tx.auditEntry.create({
-      data: {
-        actor: ACTOR,
-        action: 'lost_report.closed',
-        subjectType: 'LostReport',
-        subjectId: lost.id,
-        detail: { closedReason, withdrawnSuggestions: withdrawn.length }
-      }
-    });
-    if (reunion) {
+      // Ids, reasons and counts only: no report text, no contact details.
       await tx.auditEntry.create({
         data: {
           actor: ACTOR,
           action: 'reunion.confirmed',
           subjectType: 'Reunion',
           subjectId: reunion.id,
-          detail: {
-            lostReportId: lost.id,
-            foundReportId: linkedFoundReportId,
-            how: linkedFoundReportId ? 'THROUGH_MATCH' : 'ANOTHER_WAY'
-          }
+          detail: { lostReportId: lost.id, foundReportId: linkedFoundReportId, how }
         }
       });
     }
     if (reunion && linkedFoundReportId) {
-      await tx.auditEntry.create({
-        data: {
-          actor: ACTOR,
-          action: 'found_report.closed',
-          subjectType: 'FoundReport',
-          subjectId: linkedFoundReportId,
-          detail: { closedReason: 'REUNITED', reunionId: reunion.id, lostReportId: lost.id }
-        }
+      // The animal is home, so the open suggestions pointing at it from other owners' lost reports
+      // are withdrawn too: nobody may be introduced to an animal that has gone home.
+      const foundClosed = await closeReport(tx, {
+        report: 'FOUND',
+        id: linkedFoundReportId,
+        closedReason: 'REUNITED',
+        actor: ACTOR,
+        closedAt,
+        detail: { reunionId: reunion.id, lostReportId: lost.id }
       });
-    }
-    for (const s of withdrawn) {
-      await tx.auditEntry.create({
-        data: {
-          actor: ACTOR,
-          action: 'suggestion.withdrawn',
-          subjectType: 'MatchSuggestion',
-          subjectId: s.id,
-          detail: { lostReportId: lost.id, closedReason }
-        }
-      });
+      if (!foundClosed.closed) throw new Error('The linked found report was locked open and did not close.');
     }
 
     return { kind: 'closed', record: { status: 'CLOSED', closedReason, closedAt, reunion } };
@@ -147,30 +117,27 @@ export async function closeLostReport(
 
 /**
  * When exactly one approved match with an introduction exists for the lost report, and its found
- * report is still open with no reunion, closes that found report as REUNITED and returns its id.
- * Otherwise touches nothing and returns null: with no approval there is nothing to link, and with
- * two or more the app cannot tell which animal came home.
+ * report is still open with no reunion, locks that found report and returns its id. Otherwise
+ * touches nothing and returns null: with no approval there is nothing to link, and with two or more
+ * the app cannot tell which animal came home.
+ *
+ * The caller holds the lost report's lock, so no approval on it can be recorded meanwhile: a
+ * decision locks the lost report first (decide.ts) and waits.
  *
  * Known gap: if the pet came home another way while one approved introduction exists, that found
  * report is closed wrongly. The owner cannot be asked without revealing the approval until
  * introductions are delivered. See docs/architecture.md.
  */
-async function closeMatchedFoundReport(
-  tx: Prisma.TransactionClient,
-  lostReportId: string,
-  closedAt: Date
-): Promise<string | null> {
+async function lockMatchedFoundReport(tx: Prisma.TransactionClient, lostReportId: string): Promise<string | null> {
   const approved = await tx.matchSuggestion.findMany({
     where: { lostReportId, status: 'APPROVED', introduction: { isNot: null } },
     select: { foundReportId: true }
   });
   if (approved.length !== 1) return null;
   const foundReportId = approved[0].foundReportId;
-  // Conditional, like the lost report's close: a found report another owner has just closed is
-  // left alone.
-  const moved = await tx.foundReport.updateMany({
-    where: { id: foundReportId, status: 'OPEN', reunion: { is: null } },
-    data: { status: 'CLOSED', closedReason: 'REUNITED', closedAt }
-  });
-  return moved.count === 1 ? foundReportId : null;
+  const locked = await lockReports(tx, { found: [foundReportId] }, 'UPDATE');
+  // A found report another owner has just closed is left alone.
+  if (locked.found.get(foundReportId) !== 'OPEN') return null;
+  const reunited = await tx.reunion.count({ where: { foundReportId } });
+  return reunited === 0 ? foundReportId : null;
 }

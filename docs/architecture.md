@@ -72,7 +72,8 @@ match exists, so its presence says nothing about a match. The answer is sent to
   `WITHDRAWN_BY_OWNER`. Neither makes a reunion.
 - Every answer withdraws the report's `PENDING` and `NEEDS_INFO` match suggestions, so nothing
   in the queue invites a coordinator to contact that owner. A withdrawn suggestion cannot be
-  decided. Suggestions on the found side are left for day 10.
+  decided. Since day 10 a linked found report's open suggestions are withdrawn too; see
+  [A pet goes home](#a-pet-goes-home).
 - Audit entries, actor `owner`: `lost_report.closed`, `reunion.confirmed`,
   `found_report.closed` and one `suggestion.withdrawn` per suggestion. They hold ids, reasons and
   counts, never report text or contact details.
@@ -98,6 +99,52 @@ Known gaps, not solved yet:
   does not say how each pet got home: someone who read a split just before and just after
   closing her own report could tell whether a match had been approved. The split is kept in
   `Reunion.how` and can be shown to coordinators once there is sign-in.
+
+## A pet goes home
+
+Added on day 10. The rule: **no `PENDING` or `NEEDS_INFO` match suggestion points at a report that
+is not `OPEN`.** There is no migration and no database trigger for it; it is held by the code and
+checked after every test.
+
+- **Only a closed report withdraws.** Approving one suggestion leaves the others on its reports
+  alone: an approval can still turn out wrong, and a second person claiming the same animal is
+  day 45's check.
+- **One close function.** `closeReport` in `src/reports/close-report.ts` closes one report, lost or
+  found, if it is still open, withdraws every open suggestion pointing at it, and writes the
+  report's `lost_report.closed` or `found_report.closed` entry (with `withdrawnSuggestions`) and one
+  `suggestion.withdrawn` entry per suggestion moved. It is the only code that sets a report to
+  `CLOSED` or a suggestion to `WITHDRAWN`. The owner's close calls it for her lost report and, on a
+  reunion through a match, for the found report, so the suggestions from other owners' lost reports
+  for the animal that went home are withdrawn too. Days 53 and 54 are to call it as well.
+- **Who and why.** A `suggestion.withdrawn` entry's actor is whoever closed the report (today
+  always `owner`). Its detail holds the suggestion's two report ids, `closedReport` (`LOST` or
+  `FOUND`: which report's close withdrew it) and that report's `closedReason`. Day 7's entries hold
+  only `lostReportId` and `closedReason`; they read as `LOST`.
+- **Lock order, kept everywhere:** lost reports before found reports (several of one kind by id),
+  reports before suggestions (several suggestions by id, in one statement), suggestions before info
+  requests. A close takes its reports `FOR UPDATE` and then the open suggestions on both of them in
+  one statement before it writes anything. A decision (`src/decisions/decide.ts`) takes both of
+  its suggestion's reports `FOR SHARE` first. The matcher writes its suggestions in a transaction
+  that takes every report it is about to pair `FOR SHARE` and keeps only pairs whose reports are
+  both still open. An answer to a question (`src/info-requests/info-requests.ts`) takes the
+  suggestion `FOR SHARE`, then writes the request: it takes no report lock, so it cannot cross a
+  close. Whichever of a close and a decision or matcher run comes second waits for the first and
+  then reads what it committed; none of them waits on the others in a circle.
+- **A decision on a closed report.** If either report is closed, `decide` writes nothing. A
+  suggestion already decided or withdrawn answers `409 already_decided` with its status, as before;
+  one still open (only rows written before day 10 can be) answers
+  `409 { "error": "report_closed", "report": "LOST" | "FOUND" }`.
+- **The queue.** `GET /match-suggestions?status=WITHDRAWN` lists withdrawn suggestions. Every
+  suggestion carries `withdrawal`: `{ at, closedReport, closedReason }` when withdrawn, read from
+  its audit entry, and `null` otherwise. A coordinator is told why, a pet that has passed included;
+  nothing about a withdrawal reaches an owner or a holder. An unanswered question on a withdrawn
+  suggestion leaves the person's page and an answer to it is refused, on either side.
+
+Rows written before day 10 are not swept: no deployed database holds any.
+
+Known gap, not closed: **an approved suggestion keeps its introduction when its found report
+closes for another owner's reunion.** Two owners approved for one animal is day 45's check. Until
+then a coordinator can see it in the audit trail.
 
 ## Return links
 

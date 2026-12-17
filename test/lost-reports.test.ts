@@ -2,6 +2,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from '../src/app.js';
+import { checkAfterEveryTest } from './helpers/invariant.js';
 
 // These tests write to a real database. Refuse to run against anything but a test one.
 if (!process.env.DATABASE_URL?.match(/_test(\?|$)/)) {
@@ -19,6 +20,8 @@ const NAME = 'Test Owner';
 let openDisasterId = '';
 let endedDisasterId = '';
 const createdDisasterIds: string[] = [];
+// Day 10's rule, checked after every test in this file: see test/helpers/invariant.ts.
+checkAfterEveryTest(prisma, createdDisasterIds);
 
 function validReport(overrides: Record<string, unknown> = {}) {
   return {

@@ -1,8 +1,9 @@
 // Runs the rules in rules.ts against the database: a new report is compared with the open
 // reports of the other type in the same disaster, and the best pairs become PENDING match
 // suggestions for a coordinator. Nothing here contacts anyone.
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
+import { lockReports } from '../reports/close-report.js';
 import { scoreMatch, type FoundSide, type LostSide } from './rules.js';
 
 /** At most this many suggestions are written for one new report. */
@@ -18,19 +19,40 @@ const foundFields = {
   foundAt: true, foundPlace: true, foundLat: true, foundLng: true
 } as const;
 
-type Pair = { lostReportId: string; foundReportId: string; score: number; reasons: string[] };
+export type Pair = { lostReportId: string; foundReportId: string; score: number; reasons: string[] };
 
-// Keeps the best pairs and writes them. Pairs already suggested are skipped, so running the
-// matcher twice never fails and never duplicates. Returns the ids of new suggestions.
-async function writeBest(prisma: PrismaClient, pairs: Pair[]): Promise<string[]> {
-  const best = pairs.sort((a, b) => b.score - a.score).slice(0, MAX_SUGGESTIONS_PER_REPORT);
-  if (best.length === 0) return [];
-  const created = await prisma.matchSuggestion.createManyAndReturn({
-    data: best.map((p) => ({ ...p, status: 'PENDING' as const })),
-    skipDuplicates: true,
-    select: { id: true }
+/**
+ * Keeps the best pairs whose two reports are both still open, and writes them. Pairs already
+ * suggested are skipped, so running the matcher twice never fails and never duplicates. Returns
+ * the ids of new suggestions.
+ *
+ * The reports were read as open before this runs, and one may have closed since. So the write is
+ * a transaction that first locks every report it is about to pair, FOR SHARE, lost before found
+ * (lock order, src/reports/close-report.ts), and keeps only the pairs whose reports are still OPEN
+ * under the lock. A close that started first has committed by then and its report is dropped; a
+ * close that starts during the write waits for it and then withdraws what it wrote.
+ * Exported for the test that closes a report between the read and the write.
+ */
+export async function writeBest(prisma: PrismaClient, pairs: Pair[]): Promise<string[]> {
+  if (pairs.length === 0) return [];
+  return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const locked = await lockReports(
+      tx,
+      { lost: pairs.map((p) => p.lostReportId), found: pairs.map((p) => p.foundReportId) },
+      'SHARE'
+    );
+    const best = pairs
+      .filter((p) => locked.lost.get(p.lostReportId) === 'OPEN' && locked.found.get(p.foundReportId) === 'OPEN')
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_SUGGESTIONS_PER_REPORT);
+    if (best.length === 0) return [];
+    const created = await tx.matchSuggestion.createManyAndReturn({
+      data: best.map((p) => ({ ...p, status: 'PENDING' as const })),
+      skipDuplicates: true,
+      select: { id: true }
+    });
+    return created.map((s) => s.id);
   });
-  return created.map((s) => s.id);
 }
 
 export async function suggestForFoundReport(prisma: PrismaClient, foundReportId: string): Promise<string[]> {

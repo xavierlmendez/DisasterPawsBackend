@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { Writable } from 'node:stream';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from '../src/app.js';
+import { checkAfterEveryTest } from './helpers/invariant.js';
 import { decide } from '../src/decisions/decide.js';
 import { SET_QUESTIONS } from '../src/info-requests/questions.js';
 import { newReturnToken } from '../src/reports/return-token.js';
@@ -42,6 +43,8 @@ const NOT_FOUND_BODY = '{"error":"not_found"}';
 
 let disasterId = '';
 const createdDisasterIds: string[] = [];
+// Day 10's rule, checked after every test in this file: see test/helpers/invariant.ts.
+checkAfterEveryTest(prisma, createdDisasterIds);
 
 type Pair = {
   suggestionId: string;
